@@ -27,17 +27,14 @@ class GCPConfig:
     @classmethod
     def validate_config(cls):
         """設定の検証"""
-        required_vars = [
-            'PROJECT_ID',
-            'CREDENTIALS_PATH'
-        ]
+        # PROJECT_IDは必須
+        if not cls.PROJECT_ID:
+            raise ValueError("必要な環境変数が設定されていません: PROJECT_ID")
         
-        missing_vars = []
-        for var in required_vars:
-            if not getattr(cls, var):
-                missing_vars.append(var)
-        
-        if missing_vars:
-            raise ValueError(f"必要な環境変数が設定されていません: {', '.join(missing_vars)}")
+        # CREDENTIALS_PATHは任意（ADC使用時は不要）
+        if cls.CREDENTIALS_PATH:
+            import os
+            if not os.path.exists(cls.CREDENTIALS_PATH):
+                raise ValueError(f"認証情報ファイルが見つかりません: {cls.CREDENTIALS_PATH}")
         
         return True 

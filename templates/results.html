@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ブルーロック PWC ガチャ分析 - 結果画面</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+    <div class="container mt-4">
+        <div class="row">
+            <div class="col-12">
+                <div class="card shadow">
+                    <div class="card-header bg-success text-white">
+                        <h2 class="mb-0">
+                            <i class="fas fa-chart-line me-2"></i>
+                            ガチャ分析結果
+                        </h2>
+                        <p class="mb-0 mt-2">過去の類似ガチャデータとAI分析結果</p>
+                    </div>
+                    <div class="card-body">
+                        <div class="text-center py-5">
+                            <i class="fas fa-cog fa-spin fa-3x text-primary mb-3"></i>
+                            <h4>結果画面は開発中です</h4>
+                            <p class="text-muted">
+                                この画面では、BigQueryから取得した過去のガチャデータと<br>
+                                Vertex AI (Gemini 2.5 Pro)による分析結果を表示予定です。
+                            </p>
+                            <div class="mt-4">
+                                <a href="/" class="btn btn-primary">
+                                    <i class="fas fa-arrow-left me-2"></i>
+                                    インプット画面に戻る
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Font Awesome -->
+    <script src="https://kit.fontawesome.com/your-fontawesome-kit.js" crossorigin="anonymous"></script>
+</body>
+</html> 
