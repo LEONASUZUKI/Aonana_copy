@@ -31,6 +31,9 @@ ENV/
 service-account-key.json
 *.json
 
+# Google Cloud SDK (ユーザーディレクトリ内)
+katouao/google-cloud-sdk/
+
 # Environment Variables
 .env
 .env.local
