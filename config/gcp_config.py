@@ -20,17 +20,15 @@ class GCPConfig:
     BIGQUERY_TABLE_ID = os.getenv('BIGQUERY_TABLE_ID', 'gacha_history')
     BIGQUERY_LOCATION = os.getenv('BIGQUERY_LOCATION', 'us-central1')
     
-    # Gemini設定
-    GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
-    GEMINI_MODEL = os.getenv('GEMINI_MODEL', 'gemini-2.5-pro')
-    GEMINI_REGION = os.getenv('GEMINI_REGION', 'us-central1')
+    # Vertex AI (Gemini)設定
+    VERTEX_AI_MODEL = os.getenv('VERTEX_AI_MODEL', 'gemini-2.5-pro')
+    VERTEX_AI_LOCATION = os.getenv('VERTEX_AI_LOCATION', 'us-central1')
     
     @classmethod
     def validate_config(cls):
         """設定の検証"""
         required_vars = [
             'PROJECT_ID',
-            'GEMINI_API_KEY',
             'CREDENTIALS_PATH'
         ]
         

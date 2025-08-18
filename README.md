@@ -7,8 +7,8 @@
 - **Google Cloud Platform**
   - Project ID: `rudel-da-training`
   - Location: `us-central1` (アイオワ)
-- **Gemini 2.5 Pro**
-  - モデル: `gemini-2.5-pro`
+- **Vertex AI (Gemini)**
+  - モデル: `gemini-1.5-pro`
   - リージョン: `us-central1`
 - **BigQuery**
   - データセット: `bluelock_pwc_data`
@@ -31,7 +31,8 @@ cp env.example .env
 ```
 GOOGLE_CLOUD_PROJECT_ID=rudel-da-training
 GOOGLE_APPLICATION_CREDENTIALS=path/to/service-account-key.json
-GEMINI_API_KEY=your-gemini-api-key
+VERTEX_AI_MODEL=gemini-1.5-pro
+VERTEX_AI_LOCATION=us-central1
 ```
 
 ### 2. 依存関係のインストール
@@ -39,7 +40,22 @@ GEMINI_API_KEY=your-gemini-api-key
 pip install -r requirements.txt
 ```
 
-### 3. 接続テスト
+### 3. Google Cloud認証
+```bash
+# Google Cloudにログイン
+gcloud auth login
+
+# プロジェクトを設定
+gcloud config set project rudel-da-training
+
+# アプリケーションデフォルト認証
+gcloud auth application-default login
+
+# Vertex AI APIを有効化
+gcloud services enable aiplatform.googleapis.com
+```
+
+### 4. 接続テスト
 ```bash
 python tests/test_connections.py
 ```
@@ -48,11 +64,15 @@ python tests/test_connections.py
 ```
 ├── app/                    # アプリケーションコード
 │   ├── bigquery_client.py  # BigQueryクライアント
-│   └── gemini_client.py    # Geminiクライアント
+│   └── gemini_client.py    # Vertex AI Geminiクライアント
 ├── config/                 # 設定ファイル
 │   └── gcp_config.py      # GCP設定
 ├── tests/                  # テストファイル
 ├── static/                 # 静的ファイル
 ├── templates/              # HTMLテンプレート
 └── requirements.txt        # 依存関係
-``` 
+```
+
+## 接続方式
+- **BigQuery**: Google Cloudプロジェクト経由でデータに直接アクセス
+- **Vertex AI (Gemini)**: Google Cloudプロジェクト経由でVertex AI APIを使用 
