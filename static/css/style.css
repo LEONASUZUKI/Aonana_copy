@@ -318,7 +318,7 @@ body {
     border-color: var(--secondary-color);
 }
 
-.custom-checkbox input[type="checkbox"]:checked::after {
+/* .custom-checkbox input[type="checkbox"]:checked::after {
     content: '✓';
     position: absolute;
     top: 50%;
@@ -327,7 +327,7 @@ body {
     color: var(--white);
     font-size: 12px;
     font-weight: bold;
-}
+} */
 
 .checkbox-label {
     font-size: 0.85rem;
