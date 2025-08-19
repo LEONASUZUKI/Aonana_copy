@@ -90,8 +90,14 @@
                     
                     <div class="checkbox-grid">
                         <!-- 基本情報 -->
-                        <div class="checkbox-group">
-                            <div class="checkbox-group-title">基本情報</div>
+                        <div class="checkbox-group" data-group="basic">
+                            <div class="checkbox-group-header">
+                                <div class="checkbox-group-title">基本情報</div>
+                                <div class="group-control-buttons">
+                                    <button type="button" class="group-control-btn select-all-group" data-target="basic">全選択</button>
+                                    <button type="button" class="group-control-btn deselect-all-group" data-target="basic">全解除</button>
+                                </div>
+                            </div>
                             <div class="checkbox-item">
                                 <div class="custom-checkbox">
                                     <input type="checkbox" name="columns" value="GachaName" id="col_GachaName" checked>
@@ -131,8 +137,14 @@
                         </div>
 
                         <!-- フレーム・排出情報 -->
-                        <div class="checkbox-group">
-                            <div class="checkbox-group-title">フレーム・排出情報</div>
+                        <div class="checkbox-group" data-group="frame">
+                            <div class="checkbox-group-header">
+                                <div class="checkbox-group-title">フレーム・排出情報</div>
+                                <div class="group-control-buttons">
+                                    <button type="button" class="group-control-btn select-all-group" data-target="frame">全選択</button>
+                                    <button type="button" class="group-control-btn deselect-all-group" data-target="frame">全解除</button>
+                                </div>
+                            </div>
                             <div class="checkbox-item">
                                 <div class="custom-checkbox">
                                     <input type="checkbox" name="columns" value="FrameId" id="col_FrameId" checked>
@@ -168,8 +180,14 @@
 
                     <div class="checkbox-grid">
                         <!-- 消費・ポイント情報 -->
-                        <div class="checkbox-group">
-                            <div class="checkbox-group-title">消費・ポイント情報</div>
+                        <div class="checkbox-group" data-group="consumption">
+                            <div class="checkbox-group-header">
+                                <div class="checkbox-group-title">消費・ポイント情報</div>
+                                <div class="group-control-buttons">
+                                    <button type="button" class="group-control-btn select-all-group" data-target="consumption">全選択</button>
+                                    <button type="button" class="group-control-btn deselect-all-group" data-target="consumption">全解除</button>
+                                </div>
+                            </div>
                             <div class="checkbox-item">
                                 <div class="custom-checkbox">
                                     <input type="checkbox" name="columns" value="GemFlag" id="col_GemFlag" checked>
@@ -203,8 +221,14 @@
                         </div>
 
                         <!-- プレイ統計情報 -->
-                        <div class="checkbox-group">
-                            <div class="checkbox-group-title">プレイ統計情報</div>
+                        <div class="checkbox-group" data-group="statistics">
+                            <div class="checkbox-group-header">
+                                <div class="checkbox-group-title">プレイ統計情報</div>
+                                <div class="group-control-buttons">
+                                    <button type="button" class="group-control-btn select-all-group" data-target="statistics">全選択</button>
+                                    <button type="button" class="group-control-btn deselect-all-group" data-target="statistics">全解除</button>
+                                </div>
+                            </div>
                             <div class="checkbox-item">
                                 <div class="custom-checkbox">
                                     <input type="checkbox" name="columns" value="PaidPlayCount" id="col_PaidPlayCount" checked>
@@ -244,12 +268,6 @@
                         </div>
                     </div>
 
-                    
-                    <!-- コントロールボタン -->
-                    <div class="control-buttons">
-                        <button type="button" class="control-btn select-all" id="selectAllColumns">全選択</button>
-                        <button type="button" class="control-btn deselect-all" id="deselectAllColumns">全解除</button>
-                    </div>
                 </div>
 
                 <!-- 送信ボタン -->
@@ -320,18 +338,26 @@
             }
         }
 
-        // チェックボックス制御
-        document.getElementById('selectAllColumns').addEventListener('click', function() {
-            document.querySelectorAll('input[name="columns"]').forEach(checkbox => {
-                checkbox.checked = true;
-            });
-        });
+                 // グループ別チェックボックス制御
+         document.querySelectorAll('.select-all-group').forEach(button => {
+             button.addEventListener('click', function() {
+                 const target = this.dataset.target;
+                 const group = document.querySelector(`[data-group="${target}"]`);
+                 group.querySelectorAll('input[name="columns"]').forEach(checkbox => {
+                     checkbox.checked = true;
+                 });
+             });
+         });
 
-        document.getElementById('deselectAllColumns').addEventListener('click', function() {
-            document.querySelectorAll('input[name="columns"]').forEach(checkbox => {
-                checkbox.checked = false;
-            });
-        });
+         document.querySelectorAll('.deselect-all-group').forEach(button => {
+             button.addEventListener('click', function() {
+                 const target = this.dataset.target;
+                 const group = document.querySelector(`[data-group="${target}"]`);
+                 group.querySelectorAll('input[name="columns"]').forEach(checkbox => {
+                     checkbox.checked = false;
+                 });
+             });
+         });
 
         // フォーム送信
         document.getElementById('gachaAnalysisForm').addEventListener('submit', function(e) {

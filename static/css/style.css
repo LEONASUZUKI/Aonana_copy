@@ -278,13 +278,52 @@ body {
     padding: 1rem;
 }
 
+.checkbox-group-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--light-bg);
+}
+
 .checkbox-group-title {
     font-size: 0.9rem;
     font-weight: 600;
     color: var(--text-dark);
-    margin-bottom: 0.75rem;
-    padding-bottom: 0.5rem;
-    border-bottom: 1px solid var(--light-bg);
+    margin: 0;
+}
+
+.group-control-buttons {
+    display: flex;
+    gap: 0.25rem;
+}
+
+.group-control-btn {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.75rem;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    background: var(--white);
+    color: var(--text-dark);
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.group-control-btn:hover {
+    background: var(--light-bg);
+}
+
+.group-control-btn.select-all-group {
+    background: var(--secondary-color);
+    color: var(--white);
+    border-color: var(--secondary-color);
+}
+
+.group-control-btn.deselect-all-group {
+    background: var(--border-color);
+    color: var(--white);
+    border-color: var(--border-color);
 }
 
 .checkbox-item {
