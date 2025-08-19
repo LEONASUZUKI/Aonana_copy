@@ -206,6 +206,42 @@
         </div>
     </div>
 
+    <!-- レポート保存モーダル -->
+    <div class="modal-overlay" id="saveReportModal" style="display: none;" onclick="closeModalOnOverlay(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3>レポートを保存</h3>
+                <button class="modal-close" onclick="closeSaveModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="input-group">
+                    <label for="reportName" class="input-label">レポート名</label>
+                    <input type="text" id="reportName" class="form-input" 
+                           placeholder="例: 2025年8月新キャラガチャ分析" 
+                           maxlength="50">
+                    <div class="input-help">最大50文字まで入力できます</div>
+                </div>
+                <div class="save-info">
+                    <h4>保存される内容</h4>
+                    <ul>
+                        <li>入力した条件</li>
+                        <li>AI分析結果</li>
+                        <li>類似ガチャデータ</li>
+                        <li>保存日時</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="action-button secondary" onclick="closeSaveModal()">
+                    キャンセル
+                </button>
+                <button class="action-button" onclick="confirmSaveReport()">
+                    保存する
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- サーバーデータをJavaScript変数に渡す -->
     <script>
         window.serverData = {
@@ -252,8 +288,126 @@
         }
 
         function saveReport() {
-            alert('レポート保存機能は実装予定です');
+            // デフォルトのレポート名を生成
+            const now = new Date();
+            const defaultName = `ガチャ分析レポート_${now.getFullYear()}${(now.getMonth()+1).toString().padStart(2,'0')}${now.getDate().toString().padStart(2,'0')}`;
+            
+            document.getElementById('reportName').value = defaultName;
+            document.getElementById('saveReportModal').style.display = 'flex';
         }
+
+        function closeSaveModal() {
+            document.getElementById('saveReportModal').style.display = 'none';
+            document.getElementById('reportName').value = '';
+        }
+
+        function confirmSaveReport() {
+            const reportName = document.getElementById('reportName').value.trim();
+            
+            if (!reportName) {
+                alert('レポート名を入力してください');
+                return;
+            }
+
+            // 保存するデータを収集
+            const reportData = {
+                name: reportName,
+                timestamp: new Date().toISOString(),
+                formData: window.serverData ? window.serverData.formData : null,
+                errorInfo: {
+                    hasError: !!document.getElementById('errorState').style.display === 'flex',
+                    errorMessage: window.serverData ? window.serverData.errorMessage : null
+                }
+            };
+
+            // ローカルストレージからフォームデータを取得（フォールバック）
+            if (!reportData.formData) {
+                const savedFormData = localStorage.getItem('lastFormData');
+                if (savedFormData) {
+                    try {
+                        reportData.formData = JSON.parse(savedFormData);
+                    } catch (e) {
+                        console.error('フォームデータの取得に失敗しました:', e);
+                    }
+                }
+            }
+
+            // サーバーにレポートを保存
+            saveReportToServer(reportData);
+        }
+
+        async function saveReportToServer(reportData) {
+            try {
+                const response = await fetch('/save_report', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(reportData)
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    closeSaveModal();
+                    showSaveSuccessMessage(reportData.name);
+                } else {
+                    alert('保存に失敗しました: ' + result.error);
+                }
+            } catch (error) {
+                console.error('保存エラー:', error);
+                alert('保存中にエラーが発生しました');
+            }
+        }
+
+        function showSaveSuccessMessage(reportName) {
+            // 成功メッセージを表示
+            const successDiv = document.createElement('div');
+            successDiv.className = 'save-success-message';
+            successDiv.innerHTML = `
+                <div class="success-content">
+                    <div class="success-icon">✅</div>
+                    <div class="success-text">
+                        <strong>${reportName}</strong><br>
+                        レポートを保存しました
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(successDiv);
+            
+            // 3秒後に消去
+            setTimeout(() => {
+                if (successDiv.parentNode) {
+                    successDiv.parentNode.removeChild(successDiv);
+                }
+                         }, 3000);
+         }
+
+         function closeModalOnOverlay(event) {
+             if (event.target === event.currentTarget) {
+                 closeSaveModal();
+             }
+         }
+
+         // エスケープキーでモーダルを閉じる
+         document.addEventListener('keydown', function(event) {
+             if (event.key === 'Escape' && document.getElementById('saveReportModal').style.display === 'flex') {
+                 closeSaveModal();
+             }
+         });
+
+         // レポート名入力でエンターキーを押した時の処理
+         document.addEventListener('DOMContentLoaded', function() {
+             const reportNameInput = document.getElementById('reportName');
+             if (reportNameInput) {
+                 reportNameInput.addEventListener('keydown', function(event) {
+                     if (event.key === 'Enter') {
+                         confirmSaveReport();
+                     }
+                 });
+             }
+         });
 
         // エラー状態の制御関数
         function showDataError(message = '該当データが取得できませんでした') {

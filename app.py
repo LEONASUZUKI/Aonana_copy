@@ -135,6 +135,56 @@ def show_results():
     
     return render_template('results.html')
 
+@app.route('/save_report', methods=['POST'])
+def save_report():
+    """レポート保存エンドポイント"""
+    try:
+        # リクエストデータの取得
+        report_data = request.get_json()
+        
+        if not report_data or not report_data.get('name'):
+            return jsonify({
+                'success': False,
+                'error': 'レポート名が指定されていません'
+            }), 400
+        
+        # 保存データの検証
+        validated_data = {
+            'id': generate_report_id(),
+            'name': report_data['name'][:50],  # 最大50文字
+            'timestamp': report_data.get('timestamp', datetime.now().isoformat()),
+            'form_data': report_data.get('formData'),
+            'error_info': report_data.get('errorInfo', {}),
+            'saved_at': datetime.now().isoformat()
+        }
+        
+        # レポートを保存（ここでは簡単にセッションに保存）
+        if 'saved_reports' not in session:
+            session['saved_reports'] = []
+        
+        session['saved_reports'].append(validated_data)
+        session.modified = True
+        
+        logger.info(f"レポート保存完了: {validated_data['name']} (ID: {validated_data['id']})")
+        
+        return jsonify({
+            'success': True,
+            'message': 'レポートを保存しました',
+            'report_id': validated_data['id']
+        })
+        
+    except Exception as e:
+        logger.error(f"レポート保存エラー: {e}")
+        return jsonify({
+            'success': False,
+            'error': f'保存中にエラーが発生しました: {str(e)}'
+        }), 500
+
+def generate_report_id():
+    """レポートIDを生成"""
+    import uuid
+    return str(uuid.uuid4())[:8]
+
 def validate_form_data(data: Dict[str, Any]) -> Dict[str, Any]:
     """フォームデータのバリデーション"""
     try:
