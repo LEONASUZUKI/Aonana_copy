@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, jsonify, redirect, url_for
+from flask import Flask, render_template, request, jsonify, redirect, url_for, session
 from flask_cors import CORS
 import json
 import logging
@@ -79,11 +79,18 @@ def analyze_gacha():
         # BigQueryからデータを取得（Gemini類似度検索）
         query_result = query_gacha_data(form_data)
         if not query_result['success']:
+            # エラー情報をセッションに保存して結果画面にリダイレクト
+            session['error_info'] = {
+                'type': 'data_error',
+                'message': query_result['error'],
+                'form_data': form_data
+            }
             return jsonify({
                 'success': False,
+                'redirect': '/results?error=data',
                 'error': query_result['error'],
-                'details': 'Gemini類似度検索でエラーが発生しました'
-            }), 500
+                'form_data': form_data
+            }), 200
         
         # Geminiで分析
         analysis_result = analyze_with_gemini(form_data, query_result['data'])
@@ -114,7 +121,18 @@ def analyze_gacha():
 
 @app.route('/results')
 def show_results():
-    """結果表示ページ（将来実装予定）"""
+    """結果表示ページ"""
+    # セッションからエラー情報を取得（削除しない）
+    error_info = session.get('error_info', None)
+    
+    if error_info:
+        # セッションをクリア
+        session.pop('error_info', None)
+        return render_template('results.html', 
+                             error_type=error_info.get('type'),
+                             error_message=error_info.get('message'),
+                             form_data=error_info.get('form_data'))
+    
     return render_template('results.html')
 
 def validate_form_data(data: Dict[str, Any]) -> Dict[str, Any]:
@@ -438,7 +456,7 @@ if __name__ == '__main__':
     # クライアント初期化
     if initialize_clients():
         logger.info("アプリケーション開始")
-        app.run(debug=True, host='0.0.0.0', port=8080)
+        app.run(debug=True, host='0.0.0.0', port=8081)
     else:
         logger.error("クライアント初期化に失敗しました。アプリケーションを終了します。")
         exit(1) 

@@ -404,8 +404,12 @@
             .then(data => {
                 if (data.success) {
                     alert('分析が完了しました！');
-                    // 結果ページへリダイレクト（将来実装）
-                    // window.location.href = '/results';
+                    window.location.href = '/results';
+                } else if (data.redirect) {
+                    // エラー時にフォームデータをローカルストレージに保存
+                    localStorage.setItem('lastFormData', JSON.stringify(formData));
+                    localStorage.setItem('lastErrorMessage', data.error || '該当データが取得できませんでした');
+                    window.location.href = data.redirect;
                 } else {
                     alert('エラー: ' + data.error);
                 }
