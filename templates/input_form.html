@@ -280,21 +280,26 @@
 
     <!-- Custom JS -->
     <script>
-        // ハンバーガーメニューの制御
-        function toggleMenu() {
-            const dropdown = document.getElementById('menuDropdown');
-            dropdown.classList.toggle('show');
-        }
+                 // ハンバーガーメニューの制御
+         function toggleMenu() {
+             const dropdown = document.getElementById('menuDropdown');
+             const hamburgerIcon = document.querySelector('.hamburger-icon');
+             
+             dropdown.classList.toggle('show');
+             hamburgerIcon.classList.toggle('active');
+         }
 
-        // メニュー外クリックで閉じる
-        document.addEventListener('click', function(event) {
-            const menu = document.querySelector('.hamburger-menu');
-            const dropdown = document.getElementById('menuDropdown');
-            
-            if (!menu.contains(event.target)) {
-                dropdown.classList.remove('show');
-            }
-        });
+                 // メニュー外クリックで閉じる
+         document.addEventListener('click', function(event) {
+             const menu = document.querySelector('.hamburger-menu');
+             const dropdown = document.getElementById('menuDropdown');
+             const hamburgerIcon = document.querySelector('.hamburger-icon');
+             
+             if (!menu.contains(event.target)) {
+                 dropdown.classList.remove('show');
+                 hamburgerIcon.classList.remove('active');
+             }
+         });
 
         // ボタングループの制御
         document.querySelectorAll('.button-group').forEach(group => {
