@@ -3,334 +3,428 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ブルーロック PWC ガチャ分析 - インプット画面</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <title>ガチャ分析レポート作成</title>
     <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
 </head>
 <body>
-    <div class="container mt-4">
-        <div class="row justify-content-center">
-            <div class="col-lg-8">
-                <div class="card shadow">
-                    <div class="card-header bg-primary text-white">
-                        <h2 class="mb-0">
-                            <i class="fas fa-chart-bar me-2"></i>
-                            ガチャ分析レポート作成
-                        </h2>
-                        <p class="mb-0 mt-2">新規ガチャの計画情報を入力して、過去の類似ガチャデータを分析します</p>
+    <!-- ヘッダー -->
+    <header class="app-header">
+        <div class="header-content">
+            <h1 class="app-title">ガチャ分析レポート作成</h1>
+            <div class="hamburger-menu">
+                <button class="hamburger-btn" onclick="toggleMenu()">
+                    <div class="hamburger-icon">
+                        <div class="hamburger-line"></div>
+                        <div class="hamburger-line"></div>
+                        <div class="hamburger-line"></div>
                     </div>
-                    <div class="card-body">
-                        <form id="gachaAnalysisForm" method="POST" action="/analyze">
-                            <!-- ピックアップガチャ -->
-                            <div class="mb-4">
-                                <label class="form-label fw-bold">
-                                    <i class="fas fa-star text-warning me-2"></i>
-                                    ピックアップガチャ
-                                </label>
-                                <div class="row">
-                                    <div class="col-md-4">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="radio" name="pickup_gacha" id="pickup_yes" value="1">
-                                            <label class="form-check-label" for="pickup_yes">あり</label>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="radio" name="pickup_gacha" id="pickup_no" value="0">
-                                            <label class="form-check-label" for="pickup_no">なし</label>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="radio" name="pickup_gacha" id="pickup_undecided" value="-1" checked>
-                                            <label class="form-check-label" for="pickup_undecided">未定</label>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- 新キャラ含有 -->
-                            <div class="mb-4">
-                                <label class="form-label fw-bold">
-                                    <i class="fas fa-user-plus text-success me-2"></i>
-                                    新キャラ含有
-                                </label>
-                                <div class="row">
-                                    <div class="col-md-6">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="radio" name="new_character" id="new_char_yes" value="1">
-                                            <label class="form-check-label" for="new_char_yes">あり</label>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="radio" name="new_character" id="new_char_no" value="0" checked>
-                                            <label class="form-check-label" for="new_char_no">なし</label>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- 無料ガチャ有無 -->
-                            <div class="mb-4">
-                                <label class="form-label fw-bold">
-                                    <i class="fas fa-gift text-info me-2"></i>
-                                    無料ガチャ有無
-                                </label>
-                                <div class="row">
-                                    <div class="col-md-4">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="radio" name="free_gacha" id="free_gacha_free" value="free">
-                                            <label class="form-check-label" for="free_gacha_free">無料</label>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="radio" name="free_gacha" id="free_gacha_paid" value="paid" checked>
-                                            <label class="form-check-label" for="free_gacha_paid">有料</label>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="radio" name="free_gacha" id="free_gacha_undecided" value="undecided">
-                                            <label class="form-check-label" for="free_gacha_undecided">未定</label>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- 消費リソース（有料・未定の場合のみ表示） -->
-                            <div id="resource_consumption" class="mb-4">
-                                <div class="row">
-                                    <div class="col-md-6">
-                                        <label for="gem_consumption" class="form-label fw-bold">
-                                            <i class="fas fa-gem text-primary me-2"></i>
-                                            消費ジェム数
-                                        </label>
-                                        <input type="number" class="form-control" id="gem_consumption" name="gem_consumption" min="0" value="0" placeholder="0">
-                                        <div class="form-text">なしの場合は0を入力</div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label for="ticket_consumption" class="form-label fw-bold">
-                                            <i class="fas fa-ticket-alt text-secondary me-2"></i>
-                                            チケット消費数
-                                        </label>
-                                        <input type="number" class="form-control" id="ticket_consumption" name="ticket_consumption" min="0" value="0" placeholder="0">
-                                        <div class="form-text">なしの場合は0を入力</div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- 回数制限 -->
-                            <div class="mb-4">
-                                <label for="play_limit" class="form-label fw-bold">
-                                    <i class="fas fa-hourglass-half text-warning me-2"></i>
-                                    回数制限
-                                </label>
-                                <input type="number" class="form-control" id="play_limit" name="play_limit" min="0" value="0" placeholder="0">
-                                <div class="form-text">制限なしの場合は0を入力</div>
-                            </div>
-
-                            <!-- 参考ガチャ個数 -->
-                            <div class="mb-4">
-                                <label for="reference_count" class="form-label fw-bold">
-                                    <i class="fas fa-list-ol text-info me-2"></i>
-                                    参考ガチャ個数
-                                </label>
-                                <input type="number" class="form-control" id="reference_count" name="reference_count" min="1" max="50" value="10" required>
-                                <div class="form-text">作成レポートに含めたい過去ガチャの件数（1-50件）</div>
-                            </div>
-
-                            <!-- 表示カラム選択 -->
-                            <div class="mb-4">
-                                <label class="form-label fw-bold">
-                                    <i class="fas fa-columns text-success me-2"></i>
-                                    表示カラム選択
-                                </label>
-                                <div class="form-text mb-3">作成レポートに含めたい情報の内容を選択してください</div>
-                                
-                                <!-- 基本情報 -->
-                                <div class="card mb-3">
-                                    <div class="card-header">
-                                        <h6 class="mb-0">基本情報</h6>
-                                    </div>
-                                    <div class="card-body">
-                                        <div class="row">
-                                            <div class="col-md-6">
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="mGachaCategoryId" id="col_mGachaCategoryId">
-                                                    <label class="form-check-label" for="col_mGachaCategoryId">ガチャID</label>
-                                                </div>
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="GachaName" id="col_GachaName" checked>
-                                                    <label class="form-check-label" for="col_GachaName">ガチャの名前</label>
-                                                </div>
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="GachaStartAt" id="col_GachaStartAt" checked>
-                                                    <label class="form-check-label" for="col_GachaStartAt">ガチャの開始日</label>
-                                                </div>
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="GachaEndAt" id="col_GachaEndAt" checked>
-                                                    <label class="form-check-label" for="col_GachaEndAt">ガチャの終了日</label>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-6">
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="GroupedGroupName" id="col_GroupedGroupName">
-                                                    <label class="form-check-label" for="col_GroupedGroupName">グルーピングされたガチャの枠</label>
-                                                </div>
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="GroupName" id="col_GroupName">
-                                                    <label class="form-check-label" for="col_GroupName">実際の枠の名前</label>
-                                                </div>
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="PickUpFlag" id="col_PickUpFlag" checked>
-                                                    <label class="form-check-label" for="col_PickUpFlag">ピックアップガチャフラグ</label>
-                                                </div>
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="PlayLimit" id="col_PlayLimit" checked>
-                                                    <label class="form-check-label" for="col_PlayLimit">回数制限</label>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- フレーム情報 -->
-                                <div class="card mb-3">
-                                    <div class="card-header">
-                                        <h6 class="mb-0">フレーム・排出情報</h6>
-                                    </div>
-                                    <div class="card-body">
-                                        <div class="row">
-                                            <div class="col-md-6">
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="FrameId" id="col_FrameId">
-                                                    <label class="form-check-label" for="col_FrameId">フレームID</label>
-                                                </div>
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="FrameRate" id="col_FrameRate" checked>
-                                                    <label class="form-check-label" for="col_FrameRate">フレームの総合排出率</label>
-                                                </div>
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="FrameCount" id="col_FrameCount">
-                                                    <label class="form-check-label" for="col_FrameCount">フレーム内アイテム・キャラ数</label>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-6">
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="FrameJasonPrize" id="col_FrameJasonPrize">
-                                                    <label class="form-check-label" for="col_FrameJasonPrize">フレーム内容詳細</label>
-                                                </div>
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="FramePickUpLimit" id="col_FramePickUpLimit">
-                                                    <label class="form-check-label" for="col_FramePickUpLimit">ピックアップ選択上限数</label>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- 消費・ポイント情報 -->
-                                <div class="card mb-3">
-                                    <div class="card-header">
-                                        <h6 class="mb-0">消費・ポイント情報</h6>
-                                    </div>
-                                    <div class="card-body">
-                                        <div class="row">
-                                            <div class="col-md-6">
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="GemFlag" id="col_GemFlag" checked>
-                                                    <label class="form-check-label" for="col_GemFlag">ジェム・その他フラグ</label>
-                                                </div>
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="PointName" id="col_PointName">
-                                                    <label class="form-check-label" for="col_PointName">消費ポイントの名称</label>
-                                                </div>
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="PointValue" id="col_PointValue" checked>
-                                                    <label class="form-check-label" for="col_PointValue">消費ポイントの数</label>
-                                                </div>
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="GemValue" id="col_GemValue" checked>
-                                                    <label class="form-check-label" for="col_GemValue">消費ジェム数</label>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-6">
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="TotalGemValue" id="col_TotalGemValue">
-                                                    <label class="form-check-label" for="col_TotalGemValue">総消費ジェム数</label>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- プレイ統計情報 -->
-                                <div class="card mb-3">
-                                    <div class="card-header">
-                                        <h6 class="mb-0">プレイ統計情報</h6>
-                                    </div>
-                                    <div class="card-body">
-                                        <div class="row">
-                                            <div class="col-md-6">
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="PaidPlayCount" id="col_PaidPlayCount" checked>
-                                                    <label class="form-check-label" for="col_PaidPlayCount">課金回転数/日</label>
-                                                </div>
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="NonPaidPlayCount" id="col_NonPaidPlayCount">
-                                                    <label class="form-check-label" for="col_NonPaidPlayCount">無課金回転数/日</label>
-                                                </div>
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="TotalPlayHigh" id="col_TotalPlayHigh">
-                                                    <label class="form-check-label" for="col_TotalPlayHigh">課金high層割合</label>
-                                                </div>
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="TotalPlayMiddle" id="col_TotalPlayMiddle">
-                                                    <label class="form-check-label" for="col_TotalPlayMiddle">課金middle層割合</label>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-6">
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="TotalPlayLow" id="col_TotalPlayLow">
-                                                    <label class="form-check-label" for="col_TotalPlayLow">課金low層割合</label>
-                                                </div>
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="columns" value="TotalPlayZero" id="col_TotalPlayZero">
-                                                    <label class="form-check-label" for="col_TotalPlayZero">無課金層割合</label>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- 全選択/全解除ボタン -->
-                                <div class="text-center">
-                                    <button type="button" class="btn btn-outline-primary btn-sm me-2" id="selectAllColumns">全選択</button>
-                                    <button type="button" class="btn btn-outline-secondary btn-sm" id="deselectAllColumns">全解除</button>
-                                </div>
-                            </div>
-
-                            <!-- 送信ボタン -->
-                            <div class="text-center mt-4">
-                                <button type="submit" class="btn btn-primary btn-lg px-5">
-                                    <i class="fas fa-chart-line me-2"></i>
-                                    分析レポートを作成
-                                </button>
-                            </div>
-                        </form>
-                    </div>
+                </button>
+                <div class="menu-dropdown" id="menuDropdown">
+                    <div class="menu-item">HOME</div>
+                    <div class="menu-item">HISTORY</div>
                 </div>
             </div>
         </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <div class="main-card">
+        <div class="form-container">
+            <form id="gachaAnalysisForm" method="POST" action="/analyze">
+                <!-- ピックアップ -->
+                <div class="section-title">ピックアップ</div>
+                <div class="button-group" data-group="pickup_gacha">
+                    <button type="button" class="btn-option" data-value="1">あり</button>
+                    <button type="button" class="btn-option active" data-value="0">なし</button>
+                    <button type="button" class="btn-option" data-value="-1">未定</button>
+                </div>
+                <input type="hidden" name="pickup_gacha" id="pickup_gacha" value="0">
+
+                <!-- 新キャラ -->
+                <div class="section-title">新キャラ</div>
+                <div class="button-group" data-group="new_character">
+                    <button type="button" class="btn-option active" data-value="1">あり</button>
+                    <button type="button" class="btn-option" data-value="0">なし</button>
+                    <button type="button" class="btn-option" data-value="-1">未定</button>
+                </div>
+                <input type="hidden" name="new_character" id="new_character" value="1">
+
+                <!-- ガチャコスト -->
+                <div class="section-title">ガチャコスト</div>
+                <div class="button-group" data-group="free_gacha">
+                    <button type="button" class="btn-option" data-value="free">無料</button>
+                    <button type="button" class="btn-option" data-value="paid">有料</button>
+                    <button type="button" class="btn-option active" data-value="undecided">未定</button>
+                </div>
+                <input type="hidden" name="free_gacha" id="free_gacha" value="undecided">
+
+                <!-- 消費リソース -->
+                <div id="resource_consumption">
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label class="input-label">消費ジェム数</label>
+                            <input type="number" class="form-input" id="gem_consumption" name="gem_consumption" min="0" value="0" placeholder="0">
+                        </div>
+                        <div class="input-group">
+                            <label class="input-label">消費チケット数</label>
+                            <input type="number" class="form-input" id="ticket_consumption" name="ticket_consumption" min="0" value="0" placeholder="0">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 回数制限 -->
+                <div class="section-title">回数制限</div>
+                <div class="input-group">
+                    <input type="number" class="form-input" id="play_limit" name="play_limit" min="0" value="0" placeholder="0">
+                </div>
+
+                <!-- 参考ガチャ個数 -->
+                <div class="section-title">参考ガチャ個数</div>
+                <div class="input-group">
+                    <input type="number" class="form-input" id="reference_count" name="reference_count" min="1" max="50" value="0" required placeholder="0">
+                </div>
+
+                <!-- 表示カラム選択 -->
+                <div class="checkbox-section">
+                    <div class="section-title">表示カラム選択</div>
+                    
+                    <div class="checkbox-grid">
+                        <!-- 基本情報 -->
+                        <div class="checkbox-group" data-group="basic">
+                            <div class="checkbox-group-header">
+                                <div class="checkbox-group-title">基本情報</div>
+                                <div class="group-control-buttons">
+                                    <button type="button" class="group-control-btn select-all-group" data-target="basic">全選択</button>
+                                    <button type="button" class="group-control-btn deselect-all-group" data-target="basic">全解除</button>
+                                </div>
+                            </div>
+                            <div class="checkbox-item">
+                                <div class="custom-checkbox">
+                                    <input type="checkbox" name="columns" value="GachaName" id="col_GachaName" checked>
+                                </div>
+                                <label class="checkbox-label" for="col_GachaName">ガチャ名</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <div class="custom-checkbox">
+                                    <input type="checkbox" name="columns" value="GachaStartAt" id="col_GachaStartAt">
+                                </div>
+                                <label class="checkbox-label" for="col_GachaStartAt">開始日</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <div class="custom-checkbox">
+                                    <input type="checkbox" name="columns" value="GachaEndAt" id="col_GachaEndAt">
+                                </div>
+                                <label class="checkbox-label" for="col_GachaEndAt">終了日</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <div class="custom-checkbox">
+                                    <input type="checkbox" name="columns" value="GroupedGroupName" id="col_GroupedGroupName" checked>
+                                </div>
+                                <label class="checkbox-label" for="col_GroupedGroupName">枠種類（通常枠、特別枠）・その他</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <div class="custom-checkbox">
+                                    <input type="checkbox" name="columns" value="PickUpFlag" id="col_PickUpFlag" checked>
+                                </div>
+                                <label class="checkbox-label" for="col_PickUpFlag">ピックアップフラグ</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <div class="custom-checkbox">
+                                    <input type="checkbox" name="columns" value="PlayLimit" id="col_PlayLimit" checked>
+                                </div>
+                                <label class="checkbox-label" for="col_PlayLimit">回数制限</label>
+                            </div>
+                        </div>
+
+                        <!-- フレーム・排出情報 -->
+                        <div class="checkbox-group" data-group="frame">
+                            <div class="checkbox-group-header">
+                                <div class="checkbox-group-title">フレーム・排出情報</div>
+                                <div class="group-control-buttons">
+                                    <button type="button" class="group-control-btn select-all-group" data-target="frame">全選択</button>
+                                    <button type="button" class="group-control-btn deselect-all-group" data-target="frame">全解除</button>
+                                </div>
+                            </div>
+                            <div class="checkbox-item">
+                                <div class="custom-checkbox">
+                                    <input type="checkbox" name="columns" value="FrameId" id="col_FrameId" checked>
+                                </div>
+                                <label class="checkbox-label" for="col_FrameId">フレーム名</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <div class="custom-checkbox">
+                                    <input type="checkbox" name="columns" value="FrameJasonPrize" id="col_FrameJasonPrize" checked>
+                                </div>
+                                <label class="checkbox-label" for="col_FrameJasonPrize">フレーム内容詳細</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <div class="custom-checkbox">
+                                    <input type="checkbox" name="columns" value="FrameRate" id="col_FrameRate" checked>
+                                </div>
+                                <label class="checkbox-label" for="col_FrameRate">フレーム総合排出率</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <div class="custom-checkbox">
+                                    <input type="checkbox" name="columns" value="FrameCount" id="col_FrameCount">
+                                </div>
+                                <label class="checkbox-label" for="col_FrameCount">フレーム内アイテム・キャラ数</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <div class="custom-checkbox">
+                                    <input type="checkbox" name="columns" value="FramePickUpLimit" id="col_FramePickUpLimit">
+                                </div>
+                                <label class="checkbox-label" for="col_FramePickUpLimit">ピックアップ選択上限数</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="checkbox-grid">
+                        <!-- 消費・ポイント情報 -->
+                        <div class="checkbox-group" data-group="consumption">
+                            <div class="checkbox-group-header">
+                                <div class="checkbox-group-title">消費・ポイント情報</div>
+                                <div class="group-control-buttons">
+                                    <button type="button" class="group-control-btn select-all-group" data-target="consumption">全選択</button>
+                                    <button type="button" class="group-control-btn deselect-all-group" data-target="consumption">全解除</button>
+                                </div>
+                            </div>
+                            <div class="checkbox-item">
+                                <div class="custom-checkbox">
+                                    <input type="checkbox" name="columns" value="GemFlag" id="col_GemFlag" checked>
+                                </div>
+                                <label class="checkbox-label" for="col_GemFlag">ジェムフラグ</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <div class="custom-checkbox">
+                                    <input type="checkbox" name="columns" value="PointName" id="col_PointName">
+                                </div>
+                                <label class="checkbox-label" for="col_PointName">総消費ジェム数</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <div class="custom-checkbox">
+                                    <input type="checkbox" name="columns" value="PointValue" id="col_PointValue" checked>
+                                </div>
+                                <label class="checkbox-label" for="col_PointValue">消費ポイント数</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <div class="custom-checkbox">
+                                    <input type="checkbox" name="columns" value="GemValue" id="col_GemValue" checked>
+                                </div>
+                                <label class="checkbox-label" for="col_GemValue">消費ジェム数</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <div class="custom-checkbox">
+                                    <input type="checkbox" name="columns" value="TotalGemValue" id="col_TotalGemValue">
+                                </div>
+                                <label class="checkbox-label" for="col_TotalGemValue">その他消費素材</label>
+                            </div>
+                        </div>
+
+                        <!-- プレイ統計情報 -->
+                        <div class="checkbox-group" data-group="statistics">
+                            <div class="checkbox-group-header">
+                                <div class="checkbox-group-title">プレイ統計情報</div>
+                                <div class="group-control-buttons">
+                                    <button type="button" class="group-control-btn select-all-group" data-target="statistics">全選択</button>
+                                    <button type="button" class="group-control-btn deselect-all-group" data-target="statistics">全解除</button>
+                                </div>
+                            </div>
+                            <div class="checkbox-item">
+                                <div class="custom-checkbox">
+                                    <input type="checkbox" name="columns" value="PaidPlayCount" id="col_PaidPlayCount" checked>
+                                </div>
+                                <label class="checkbox-label" for="col_PaidPlayCount">1日の平均回転数（課金者）</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <div class="custom-checkbox">
+                                    <input type="checkbox" name="columns" value="NonPaidPlayCount" id="col_NonPaidPlayCount" checked>
+                                </div>
+                                <label class="checkbox-label" for="col_NonPaidPlayCount">1日の平均回転数（無課金者）</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <div class="custom-checkbox">
+                                    <input type="checkbox" name="columns" value="TotalPlayHigh" id="col_TotalPlayHigh">
+                                </div>
+                                <label class="checkbox-label" for="col_TotalPlayHigh">課金者層割合</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <div class="custom-checkbox">
+                                    <input type="checkbox" name="columns" value="TotalPlayMiddle" id="col_TotalPlayMiddle">
+                                </div>
+                                <label class="checkbox-label" for="col_TotalPlayMiddle">中課金者層割合</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <div class="custom-checkbox">
+                                    <input type="checkbox" name="columns" value="TotalPlayLow" id="col_TotalPlayLow">
+                                </div>
+                                <label class="checkbox-label" for="col_TotalPlayLow">低課金者層割合</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <div class="custom-checkbox">
+                                    <input type="checkbox" name="columns" value="TotalPlayZero" id="col_TotalPlayZero">
+                                </div>
+                                <label class="checkbox-label" for="col_TotalPlayZero">無課金者層割合</label>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- 送信ボタン -->
+                <button type="submit" class="action-button" id="submitButton">
+                    分析レポート作成
+                </button>
+            </form>
+        </div>
     </div>
 
-    <!-- Bootstrap JS -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
-    <!-- Font Awesome -->
-    <script src="https://kit.fontawesome.com/your-fontawesome-kit.js" crossorigin="anonymous"></script>
     <!-- Custom JS -->
-    <script src="{{ url_for('static', filename='js/form.js') }}"></script>
+    <script>
+                 // ハンバーガーメニューの制御
+         function toggleMenu() {
+             const dropdown = document.getElementById('menuDropdown');
+             const hamburgerIcon = document.querySelector('.hamburger-icon');
+             
+             dropdown.classList.toggle('show');
+             hamburgerIcon.classList.toggle('active');
+         }
+
+                 // メニュー外クリックで閉じる
+         document.addEventListener('click', function(event) {
+             const menu = document.querySelector('.hamburger-menu');
+             const dropdown = document.getElementById('menuDropdown');
+             const hamburgerIcon = document.querySelector('.hamburger-icon');
+             
+             if (!menu.contains(event.target)) {
+                 dropdown.classList.remove('show');
+                 hamburgerIcon.classList.remove('active');
+             }
+         });
+
+        // ボタングループの制御
+        document.querySelectorAll('.button-group').forEach(group => {
+            const buttons = group.querySelectorAll('.btn-option');
+            const groupName = group.dataset.group;
+            const hiddenInput = document.getElementById(groupName);
+
+            buttons.forEach(button => {
+                button.addEventListener('click', function() {
+                    // 同じグループの他のボタンから active を削除
+                    buttons.forEach(btn => btn.classList.remove('active'));
+                    // クリックされたボタンに active を追加
+                    this.classList.add('active');
+                    // hidden input の値を更新
+                    hiddenInput.value = this.dataset.value;
+                    
+                    // 無料ガチャ選択時の消費リソース制御
+                    if (groupName === 'free_gacha') {
+                        updateResourceConsumption(this.dataset.value);
+                    }
+                });
+            });
+        });
+
+        // 消費リソースの表示/非表示制御
+        function updateResourceConsumption(value) {
+            const resourceDiv = document.getElementById('resource_consumption');
+            const gemInput = document.getElementById('gem_consumption');
+            const ticketInput = document.getElementById('ticket_consumption');
+
+            if (value === 'free') {
+                resourceDiv.style.opacity = '0.5';
+                gemInput.disabled = true;
+                ticketInput.disabled = true;
+                gemInput.value = '0';
+                ticketInput.value = '0';
+            } else {
+                resourceDiv.style.opacity = '1';
+                gemInput.disabled = false;
+                ticketInput.disabled = false;
+            }
+        }
+
+                 // グループ別チェックボックス制御
+         document.querySelectorAll('.select-all-group').forEach(button => {
+             button.addEventListener('click', function() {
+                 const target = this.dataset.target;
+                 const group = document.querySelector(`[data-group="${target}"]`);
+                 group.querySelectorAll('input[name="columns"]').forEach(checkbox => {
+                     checkbox.checked = true;
+                 });
+             });
+         });
+
+         document.querySelectorAll('.deselect-all-group').forEach(button => {
+             button.addEventListener('click', function() {
+                 const target = this.dataset.target;
+                 const group = document.querySelector(`[data-group="${target}"]`);
+                 group.querySelectorAll('input[name="columns"]').forEach(checkbox => {
+                     checkbox.checked = false;
+                 });
+             });
+         });
+
+        // フォーム送信
+        document.getElementById('gachaAnalysisForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const submitButton = document.getElementById('submitButton');
+            const selectedColumns = Array.from(document.querySelectorAll('input[name="columns"]:checked')).map(cb => cb.value);
+            
+            if (selectedColumns.length === 0) {
+                alert('表示カラムを少なくとも1つ選択してください。');
+                return;
+            }
+
+            // ボタンを無効化
+            submitButton.disabled = true;
+            submitButton.textContent = '分析中...';
+
+            // フォームデータを収集
+            const formData = {
+                pickup_gacha: document.getElementById('pickup_gacha').value,
+                new_character: document.getElementById('new_character').value,
+                free_gacha: document.getElementById('free_gacha').value,
+                gem_consumption: document.getElementById('gem_consumption').value,
+                ticket_consumption: document.getElementById('ticket_consumption').value,
+                play_limit: document.getElementById('play_limit').value,
+                reference_count: document.getElementById('reference_count').value,
+                columns: selectedColumns
+            };
+
+            // サーバーに送信
+            fetch('/analyze', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(formData)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('分析が完了しました！');
+                    // 結果ページへリダイレクト（将来実装）
+                    // window.location.href = '/results';
+                } else {
+                    alert('エラー: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('エラー:', error);
+                alert('通信エラーが発生しました。');
+            })
+            .finally(() => {
+                // ボタンを復元
+                submitButton.disabled = false;
+                submitButton.textContent = '分析レポート作成';
+            });
+        });
+
+        // 初期化
+        document.addEventListener('DOMContentLoaded', function() {
+            updateResourceConsumption('undecided');
+        });
+    </script>
 </body>
 </html> 
