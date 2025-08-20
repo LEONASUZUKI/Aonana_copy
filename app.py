@@ -135,10 +135,69 @@ def show_results():
     
     return render_template('results.html')
 
+@app.route('/history')
+def show_history():
+    """履歴表示ページ"""
+    return render_template('history.html')
+
+@app.route('/get_reports')
+def get_reports():
+    """保存されたレポート一覧を取得"""
+    try:
+        reports = session.get('saved_reports', [])
+        # 日付順でソート（新しい順）
+        reports.sort(key=lambda x: x.get('saved_at', ''), reverse=True)
+        
+        return jsonify({
+            'success': True,
+            'reports': reports,
+            'count': len(reports)
+        })
+        
+    except Exception as e:
+        logger.error(f"レポート取得エラー: {e}")
+        return jsonify({
+            'success': False,
+            'error': f'レポート取得中にエラーが発生しました: {str(e)}'
+        }), 500
+
+@app.route('/delete_report/<report_id>', methods=['DELETE'])
+def delete_report(report_id):
+    """レポートを削除"""
+    try:
+        reports = session.get('saved_reports', [])
+        
+        # 指定されたIDのレポートを削除
+        updated_reports = [r for r in reports if r.get('id') != report_id]
+        
+        if len(updated_reports) == len(reports):
+            return jsonify({
+                'success': False,
+                'error': '指定されたレポートが見つかりません'
+            }), 404
+        
+        session['saved_reports'] = updated_reports
+        session.modified = True
+        
+        logger.info(f"レポート削除完了: ID {report_id}")
+        
+        return jsonify({
+            'success': True,
+            'message': 'レポートを削除しました'
+        })
+        
+    except Exception as e:
+        logger.error(f"レポート削除エラー: {e}")
+        return jsonify({
+            'success': False,
+            'error': f'削除中にエラーが発生しました: {str(e)}'
+        }), 500
+
 @app.route('/save_report', methods=['POST'])
 def save_report():
-    """レポート保存エンドポイント"""
+    """レポート保存エンドポイント（テスト用）"""
     try:
+        import uuid
         # リクエストデータの取得
         report_data = request.get_json()
         
@@ -184,6 +243,86 @@ def generate_report_id():
     """レポートIDを生成"""
     import uuid
     return str(uuid.uuid4())[:8]
+
+@app.route('/add_sample_reports')
+def add_sample_reports():
+    """サンプルレポートを追加（テスト用）"""
+    try:
+        import uuid
+        from datetime import datetime, timedelta
+        
+        sample_reports = [
+            {
+                'id': str(uuid.uuid4())[:8],
+                'name': '2024年8月新キャラガチャ分析',
+                'timestamp': (datetime.now() - timedelta(days=1)).isoformat(),
+                'saved_at': (datetime.now() - timedelta(days=1)).isoformat(),
+                'form_data': {
+                    'pickup_gacha': '1',
+                    'new_character': '1',
+                    'free_gacha': 'paid',
+                    'gem_consumption': '300',
+                    'ticket_consumption': '0',
+                    'play_limit': '0',
+                    'reference_count': '5',
+                    'columns': ['GachaName', 'PickUpFlag', 'GemValue', 'PaidPlayCount']
+                },
+                'error_info': {'hasError': False}
+            },
+            {
+                'id': str(uuid.uuid4())[:8],
+                'name': 'ピックアップなしガチャ検証',
+                'timestamp': (datetime.now() - timedelta(days=3)).isoformat(),
+                'saved_at': (datetime.now() - timedelta(days=3)).isoformat(),
+                'form_data': {
+                    'pickup_gacha': '0',
+                    'new_character': '0',
+                    'free_gacha': 'free',
+                    'gem_consumption': '0',
+                    'ticket_consumption': '1',
+                    'play_limit': '10',
+                    'reference_count': '3',
+                    'columns': ['GachaName', 'PlayLimit', 'FrameRate']
+                },
+                'error_info': {'hasError': False}
+            },
+            {
+                'id': str(uuid.uuid4())[:8],
+                'name': '無料ガチャ効果分析',
+                'timestamp': (datetime.now() - timedelta(days=7)).isoformat(),
+                'saved_at': (datetime.now() - timedelta(days=7)).isoformat(),
+                'form_data': {
+                    'pickup_gacha': '-1',
+                    'new_character': '1',
+                    'free_gacha': 'free',
+                    'gem_consumption': '0',
+                    'ticket_consumption': '0',
+                    'play_limit': '0',
+                    'reference_count': '10',
+                    'columns': ['GachaName', 'FrameJasonPrize', 'NonPaidPlayCount']
+                },
+                'error_info': {'hasError': False}
+            }
+        ]
+        
+        if 'saved_reports' not in session:
+            session['saved_reports'] = []
+        
+        session['saved_reports'].extend(sample_reports)
+        session.modified = True
+        
+        return jsonify({
+            'success': True,
+            'message': f'{len(sample_reports)}件のサンプルレポートを追加しました',
+            'count': len(sample_reports)
+        })
+        
+    except Exception as e:
+        logger.error(f"サンプルレポート追加エラー: {e}")
+        return jsonify({
+            'success': False,
+            'error': f'サンプルレポート追加中にエラーが発生しました: {str(e)}'
+        }), 500
 
 def validate_form_data(data: Dict[str, Any]) -> Dict[str, Any]:
     """フォームデータのバリデーション"""
