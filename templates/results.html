@@ -247,7 +247,8 @@
         window.serverData = {
             errorType: '{{ error_type if error_type else "" }}',
             errorMessage: '{{ error_message if error_message else "" }}',
-            formData: {% if form_data %}{{ form_data | tojson | safe }}{% else %}null{% endif %}
+            formData: {% if form_data %}{{ form_data | tojson | safe }}{% else %}null{% endif %},
+            reportData: {% if report_data %}{{ report_data | tojson | safe }}{% else %}null{% endif %}
         };
     </script>
 
@@ -585,8 +586,58 @@
             }
         }
 
-        // ページ読み込み時にエラー状態をチェック
-        document.addEventListener('DOMContentLoaded', handleServerError);
+        // レポートデータを処理
+        function handleReportData() {
+            if (window.serverData && window.serverData.reportData) {
+                const reportData = window.serverData.reportData;
+                
+                // レポート名をタイトルに表示
+                if (reportData.report_name) {
+                    document.querySelector('.app-title').textContent = `ガチャ分析レポート - ${reportData.report_name}`;
+                }
+                
+                // 入力条件を表示
+                if (reportData.form_data) {
+                    displayFormData(reportData.form_data);
+                }
+                
+                // レポート情報を表示
+                displayReportInfo(reportData);
+            }
+        }
+        
+        // レポート情報を表示
+        function displayReportInfo(reportData) {
+            // レポートIDと作成日時を表示
+            const reportInfo = document.createElement('div');
+            reportInfo.className = 'report-info';
+            reportInfo.innerHTML = `
+                <div class="section-title">レポート情報</div>
+                <div class="input-conditions-card">
+                    <div class="conditions-grid">
+                        <div class="condition-item">
+                            <span class="condition-label">レポートID:</span>
+                            <span class="condition-value">${reportData.report_id}</span>
+                        </div>
+                        <div class="condition-item">
+                            <span class="condition-label">作成日時:</span>
+                            <span class="condition-value">${new Date(reportData.timestamp).toLocaleString('ja-JP')}</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // 分析結果セクションの前に挿入
+            const resultsContainer = document.querySelector('.results-container');
+            const firstSection = resultsContainer.querySelector('.results-section');
+            resultsContainer.insertBefore(reportInfo, firstSection);
+        }
+        
+        // ページ読み込み時にエラー状態とレポートデータをチェック
+        document.addEventListener('DOMContentLoaded', function() {
+            handleServerError();
+            handleReportData();
+        });
     </script>
 </body>
 </html> 

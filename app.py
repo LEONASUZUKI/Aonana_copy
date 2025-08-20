@@ -135,6 +135,48 @@ def show_results():
     
     return render_template('results.html')
 
+@app.route('/results/<report_id>')
+def show_report_results(report_id):
+    """特定のレポートIDの結果表示ページ"""
+    try:
+        # 保存されたレポートから該当するものを取得
+        reports = session.get('saved_reports', [])
+        target_report = None
+        
+        for report in reports:
+            if report.get('id') == report_id:
+                target_report = report
+                break
+        
+        if not target_report:
+            # レポートが見つからない場合はエラーページにリダイレクト
+            session['error_info'] = {
+                'type': 'report_not_found',
+                'message': '指定されたレポートが見つかりません',
+                'form_data': {}
+            }
+            return redirect(url_for('show_results'))
+        
+        # レポートの情報をセッションに保存して結果画面に渡す
+        session['report_data'] = {
+            'form_data': target_report.get('form_data', {}),
+            'timestamp': target_report.get('timestamp'),
+            'report_id': report_id,
+            'report_name': target_report.get('name')
+        }
+        
+        return render_template('results.html', 
+                             report_data=session['report_data'])
+        
+    except Exception as e:
+        logger.error(f"レポート結果表示エラー: {e}")
+        session['error_info'] = {
+            'type': 'system_error',
+            'message': f'レポート表示中にエラーが発生しました: {str(e)}',
+            'form_data': {}
+        }
+        return redirect(url_for('show_results'))
+
 @app.route('/history')
 def show_history():
     """履歴表示ページ"""
