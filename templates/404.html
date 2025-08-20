@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ページが見つかりません - ガチャ分析レポート</title>
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+    <!-- ヘッダー -->
+    <header class="app-header">
+        <div class="header-content">
+            <h1 class="app-title">ガチャ分析レポート</h1>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <div class="main-card">
+        <div class="error-container">
+            <div class="error-content">
+                <div class="error-icon">🔍</div>
+                <h2>ページが見つかりません</h2>
+                <p>お探しのページは存在しないか、移動された可能性があります。</p>
+                <div class="error-actions">
+                    <a href="/" class="action-button">ホームに戻る</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .error-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 400px;
+            padding: 2rem;
+        }
+
+        .error-content {
+            text-align: center;
+            max-width: 500px;
+        }
+
+        .error-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+        }
+
+        .error-content h2 {
+            color: var(--text-dark);
+            margin-bottom: 1rem;
+        }
+
+        .error-content p {
+            color: var(--text-light);
+            margin-bottom: 2rem;
+            line-height: 1.6;
+        }
+
+        .error-actions {
+            margin-top: 2rem;
+        }
+    </style>
+</body>
+</html> 

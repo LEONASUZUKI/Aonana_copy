@@ -3,46 +3,590 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ブルーロック PWC ガチャ分析 - 結果画面</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <title>分析結果 - ガチャ分析レポート</title>
     <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
 </head>
 <body>
-    <div class="container mt-4">
-        <div class="row">
-            <div class="col-12">
-                <div class="card shadow">
-                    <div class="card-header bg-success text-white">
-                        <h2 class="mb-0">
-                            <i class="fas fa-chart-line me-2"></i>
-                            ガチャ分析結果
-                        </h2>
-                        <p class="mb-0 mt-2">過去の類似ガチャデータとAI分析結果</p>
+    <!-- ヘッダー -->
+    <header class="app-header">
+        <div class="header-content">
+            <h1 class="app-title">ガチャ分析レポート</h1>
+            <div class="hamburger-menu">
+                <button class="hamburger-btn" onclick="toggleMenu()">
+                    <div class="hamburger-icon">
+                        <div class="hamburger-line"></div>
+                        <div class="hamburger-line"></div>
+                        <div class="hamburger-line"></div>
                     </div>
-                    <div class="card-body">
-                        <div class="text-center py-5">
-                            <i class="fas fa-cog fa-spin fa-3x text-primary mb-3"></i>
-                            <h4>結果画面は開発中です</h4>
-                            <p class="text-muted">
-                                この画面では、BigQueryから取得した過去のガチャデータと<br>
-                                Vertex AI (Gemini 2.5 Pro)による分析結果を表示予定です。
-                            </p>
-                            <div class="mt-4">
-                                <a href="/" class="btn btn-primary">
-                                    <i class="fas fa-arrow-left me-2"></i>
-                                    インプット画面に戻る
-                                </a>
+                </button>
+                <div class="menu-dropdown" id="menuDropdown">
+                    <div class="menu-item" onclick="goToHome()">HOME</div>
+                    <div class="menu-item" onclick="goToHistory()">HISTORY</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <div class="main-card">
+        <div class="results-container">
+            
+            <!-- 結果ヘッダー -->
+            <div class="results-header">
+                <div class="section-title">分析結果</div>
+                <div class="results-actions">
+                    <button class="action-button secondary" onclick="goBack()">
+                        ← インプット画面に戻る
+                    </button>
+                    <button class="action-button save-btn" onclick="saveReport()">
+                        レポートを保存
+                    </button>
+                </div>
+            </div>
+
+            <!-- 分析サマリー -->
+            <div class="results-section">
+                <div class="section-title">AI分析サマリー</div>
+                <div class="analysis-summary-card">
+                    <!-- 正常時のプレースホルダー -->
+                    <div class="summary-placeholder" id="summaryPlaceholder">
+                        <div class="placeholder-icon">🤖</div>
+                        <div class="placeholder-text">
+                            <h4>Gemini 2.5 Pro による分析結果</h4>
+                            <p>入力された条件に基づいて、過去の類似ガチャデータを分析し、<br>
+                            パフォーマンス予測、リスク要因、推奨事項を生成します。</p>
+                        </div>
+                    </div>
+                    
+                    <!-- AI分析エラー時の表示 -->
+                    <div class="ai-error-state" id="aiErrorState" style="display: none;">
+                        <div class="error-icon">🚫</div>
+                        <div class="error-content">
+                            <h4>AI分析エラー</h4>
+                            <p id="aiErrorMessage">AI分析の実行中にエラーが発生しました</p>
+                            <div class="error-actions">
+                                <button class="control-btn retry-btn" onclick="retryAiAnalysis()">AI分析を再実行</button>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
+
+            <!-- 入力条件の確認 -->
+            <div class="results-section">
+                <div class="section-title">入力条件</div>
+                <div class="input-conditions-card">
+                    <div class="conditions-grid">
+                        <div class="condition-item">
+                            <span class="condition-label">ピックアップ</span>
+                            <span class="condition-value placeholder-value">-</span>
+                        </div>
+                        <div class="condition-item">
+                            <span class="condition-label">新キャラ</span>
+                            <span class="condition-value placeholder-value">-</span>
+                        </div>
+                        <div class="condition-item">
+                            <span class="condition-label">無料ガチャ有無</span>
+                            <span class="condition-value placeholder-value">-</span>
+                        </div>
+                        <div class="condition-item">
+                            <span class="condition-label">消費ジェム数</span>
+                            <span class="condition-value placeholder-value">-</span>
+                        </div>
+                        <div class="condition-item">
+                            <span class="condition-label">消費チケット数</span>
+                            <span class="condition-value placeholder-value">-</span>
+                        </div>
+                        <div class="condition-item">
+                            <span class="condition-label">回数制限</span>
+                            <span class="condition-value placeholder-value">-</span>
+                        </div>
+                        <div class="condition-item">
+                            <span class="condition-label">参考ガチャ個数</span>
+                            <span class="condition-value placeholder-value">-</span>
+                        </div>
+                        <div class="condition-item">
+                            <span class="condition-label">表示カラム</span>
+                            <span class="condition-value placeholder-value">-</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 類似ガチャデータ -->
+            <div class="results-section">
+                <div class="section-title">類似ガチャデータ</div>
+                <div class="data-table-card">
+                    <div class="table-controls">
+                        <div class="table-info">
+                            <span class="results-count">取得件数: <strong class="placeholder-value">-</strong>件</span>
+                        </div>
+                        <div class="table-actions">
+                            <button class="control-btn">CSVダウンロード</button>
+                            <button class="control-btn">表示設定</button>
+                        </div>
+                    </div>
+                    
+                    <div class="table-container">
+                        <!-- 正常時のプレースホルダー -->
+                        <div class="table-placeholder" id="normalPlaceholder">
+                            <div class="placeholder-icon">📊</div>
+                            <div class="placeholder-text">
+                                <h4>類似ガチャデータテーブル</h4>
+                                <p>選択されたカラムに基づいて、<br>
+                                類似度の高い順に過去のガチャデータが表示されます。</p>
+                            </div>
+                        </div>
+                        
+                        <!-- エラー時の表示 -->
+                        <div class="error-state" id="errorState" style="display: none;">
+                            <div class="error-icon">⚠️</div>
+                            <div class="error-content">
+                                <h4>データ取得エラー</h4>
+                                <p id="errorMessage">該当データが取得できませんでした</p>
+                                <div class="error-actions">
+                                    <button class="control-btn retry-btn" onclick="retryDataFetch()">再試行</button>
+                                    <button class="control-btn" onclick="goBack()">条件を変更</button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- データなし時の表示 -->
+                        <div class="no-data-state" id="noDataState" style="display: none;">
+                            <div class="no-data-icon">📭</div>
+                            <div class="no-data-content">
+                                <h4>該当データなし</h4>
+                                <p>指定された条件に一致する過去のガチャデータが見つかりませんでした。</p>
+                                <div class="suggestions">
+                                    <p><strong>改善案:</strong></p>
+                                    <ul>
+                                        <li>参考ガチャ個数を増やしてみる</li>
+                                        <li>条件を緩めて再検索する</li>
+                                        <li>別の条件で検索する</li>
+                                    </ul>
+                                </div>
+                                <button class="control-btn" onclick="goBack()">条件を変更</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 詳細分析 -->
+            <div class="results-section">
+                <div class="section-title">詳細分析</div>
+                <div class="analysis-details-grid">
+                    <div class="analysis-card">
+                        <h4>類似度分析</h4>
+                        <div class="analysis-placeholder">
+                            <p>計画中のガチャと過去のガチャの類似点・相違点を分析</p>
+                        </div>
+                    </div>
+                    <div class="analysis-card">
+                        <h4>パフォーマンス予測</h4>
+                        <div class="analysis-placeholder">
+                            <p>過去データから予想される回転数や収益性を分析</p>
+                        </div>
+                    </div>
+                    <div class="analysis-card">
+                        <h4>リスク要因</h4>
+                        <div class="analysis-placeholder">
+                            <p>注意すべき点や改善提案を分析</p>
+                        </div>
+                    </div>
+                    <div class="analysis-card">
+                        <h4>推奨事項</h4>
+                        <div class="analysis-placeholder">
+                            <p>運営への具体的な提案を生成</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
         </div>
     </div>
 
-    <!-- Bootstrap JS -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
-    <!-- Font Awesome -->
-    <script src="https://kit.fontawesome.com/your-fontawesome-kit.js" crossorigin="anonymous"></script>
+    <!-- レポート保存モーダル -->
+    <div class="modal-overlay" id="saveReportModal" style="display: none;" onclick="closeModalOnOverlay(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3>レポートを保存</h3>
+                <button class="modal-close" onclick="closeSaveModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="input-group">
+                    <label for="reportName" class="input-label">レポート名</label>
+                    <input type="text" id="reportName" class="form-input" 
+                           placeholder="例: 2025年8月新キャラガチャ分析" 
+                           maxlength="50">
+                    <div class="input-help">最大50文字まで入力できます</div>
+                </div>
+                <div class="save-info">
+                    <h4>保存される内容</h4>
+                    <ul>
+                        <li>入力した条件</li>
+                        <li>AI分析結果</li>
+                        <li>類似ガチャデータ</li>
+                        <li>保存日時</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="action-button secondary" onclick="closeSaveModal()">
+                    キャンセル
+                </button>
+                <button class="action-button" onclick="confirmSaveReport()">
+                    保存する
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- サーバーデータをJavaScript変数に渡す -->
+    <script>
+        window.serverData = {
+            errorType: '{{ error_type if error_type else "" }}',
+            errorMessage: '{{ error_message if error_message else "" }}',
+            formData: {% if form_data %}{{ form_data | tojson | safe }}{% else %}null{% endif %}
+        };
+    </script>
+
+    <!-- JavaScript -->
+    <script>
+        // ハンバーガーメニューの制御
+        function toggleMenu() {
+            const dropdown = document.getElementById('menuDropdown');
+            const hamburgerIcon = document.querySelector('.hamburger-icon');
+            
+            dropdown.classList.toggle('show');
+            hamburgerIcon.classList.toggle('active');
+        }
+
+        // メニュー外クリックで閉じる
+        document.addEventListener('click', function(event) {
+            const menu = document.querySelector('.hamburger-menu');
+            const dropdown = document.getElementById('menuDropdown');
+            const hamburgerIcon = document.querySelector('.hamburger-icon');
+            
+            if (!menu.contains(event.target)) {
+                dropdown.classList.remove('show');
+                hamburgerIcon.classList.remove('active');
+            }
+        });
+
+        // ナビゲーション関数
+        function goToHome() {
+            window.location.href = '/';
+        }
+
+        function goToHistory() {
+            window.location.href = '/history';
+        }
+
+        function goBack() {
+            window.location.href = '/';
+        }
+
+        function saveReport() {
+            // デフォルトのレポート名を生成
+            const now = new Date();
+            const defaultName = `ガチャ分析レポート_${now.getFullYear()}${(now.getMonth()+1).toString().padStart(2,'0')}${now.getDate().toString().padStart(2,'0')}`;
+            
+            document.getElementById('reportName').value = defaultName;
+            document.getElementById('saveReportModal').style.display = 'flex';
+        }
+
+        function closeSaveModal() {
+            document.getElementById('saveReportModal').style.display = 'none';
+            document.getElementById('reportName').value = '';
+        }
+
+        function confirmSaveReport() {
+            const reportName = document.getElementById('reportName').value.trim();
+            
+            if (!reportName) {
+                alert('レポート名を入力してください');
+                return;
+            }
+
+            // 保存するデータを収集
+            const reportData = {
+                name: reportName,
+                timestamp: new Date().toISOString(),
+                formData: window.serverData ? window.serverData.formData : null,
+                errorInfo: {
+                    hasError: !!document.getElementById('errorState').style.display === 'flex',
+                    errorMessage: window.serverData ? window.serverData.errorMessage : null
+                }
+            };
+
+            // ローカルストレージからフォームデータを取得（フォールバック）
+            if (!reportData.formData) {
+                const savedFormData = localStorage.getItem('lastFormData');
+                if (savedFormData) {
+                    try {
+                        reportData.formData = JSON.parse(savedFormData);
+                    } catch (e) {
+                        console.error('フォームデータの取得に失敗しました:', e);
+                    }
+                }
+            }
+
+            // サーバーにレポートを保存
+            saveReportToServer(reportData);
+        }
+
+        async function saveReportToServer(reportData) {
+            try {
+                const response = await fetch('/save_report', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(reportData)
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    closeSaveModal();
+                    showSaveSuccessMessage(reportData.name);
+                } else {
+                    alert('保存に失敗しました: ' + result.error);
+                }
+            } catch (error) {
+                console.error('保存エラー:', error);
+                alert('保存中にエラーが発生しました');
+            }
+        }
+
+        function showSaveSuccessMessage(reportName) {
+            // 成功メッセージを表示
+            const successDiv = document.createElement('div');
+            successDiv.className = 'save-success-message';
+            successDiv.innerHTML = `
+                <div class="success-content">
+                    <div class="success-icon">✅</div>
+                    <div class="success-text">
+                        <strong>${reportName}</strong><br>
+                        レポートを保存しました
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(successDiv);
+            
+            // 3秒後に消去
+            setTimeout(() => {
+                if (successDiv.parentNode) {
+                    successDiv.parentNode.removeChild(successDiv);
+                }
+                         }, 3000);
+         }
+
+         function closeModalOnOverlay(event) {
+             if (event.target === event.currentTarget) {
+                 closeSaveModal();
+             }
+         }
+
+         // エスケープキーでモーダルを閉じる
+         document.addEventListener('keydown', function(event) {
+             if (event.key === 'Escape' && document.getElementById('saveReportModal').style.display === 'flex') {
+                 closeSaveModal();
+             }
+         });
+
+         // レポート名入力でエンターキーを押した時の処理
+         document.addEventListener('DOMContentLoaded', function() {
+             const reportNameInput = document.getElementById('reportName');
+             if (reportNameInput) {
+                 reportNameInput.addEventListener('keydown', function(event) {
+                     if (event.key === 'Enter') {
+                         confirmSaveReport();
+                     }
+                 });
+             }
+         });
+
+        // エラー状態の制御関数
+        function showDataError(message = '該当データが取得できませんでした') {
+            document.getElementById('normalPlaceholder').style.display = 'none';
+            document.getElementById('noDataState').style.display = 'none';
+            document.getElementById('errorMessage').textContent = message;
+            document.getElementById('errorState').style.display = 'flex';
+        }
+
+        function showNoDataState() {
+            document.getElementById('normalPlaceholder').style.display = 'none';
+            document.getElementById('errorState').style.display = 'none';
+            document.getElementById('noDataState').style.display = 'flex';
+        }
+
+        function showAiError(message = 'AI分析の実行中にエラーが発生しました') {
+            document.getElementById('summaryPlaceholder').style.display = 'none';
+            document.getElementById('aiErrorMessage').textContent = message;
+            document.getElementById('aiErrorState').style.display = 'flex';
+        }
+
+        function hideAllErrors() {
+            document.getElementById('errorState').style.display = 'none';
+            document.getElementById('noDataState').style.display = 'none';
+            document.getElementById('aiErrorState').style.display = 'none';
+            document.getElementById('normalPlaceholder').style.display = 'flex';
+            document.getElementById('summaryPlaceholder').style.display = 'flex';
+        }
+
+        function retryDataFetch() {
+            hideAllErrors();
+            alert('データ取得を再試行します...');
+        }
+
+        function retryAiAnalysis() {
+            document.getElementById('aiErrorState').style.display = 'none';
+            document.getElementById('summaryPlaceholder').style.display = 'flex';
+            alert('AI分析を再実行します...');
+        }
+
+        // 入力条件を画面に表示
+        function displayFormData(formData) {
+            if (!formData) return;
+            
+            const getValue = (value, defaultText = '-') => value || defaultText;
+            
+            try {
+                const conditionItems = document.querySelectorAll('.condition-item');
+                
+                // ピックアップ
+                const pickupLabels = {'1': 'あり', '0': 'なし', '-1': '未定'};
+                if (conditionItems[0]) {
+                    conditionItems[0].querySelector('.condition-value').textContent = 
+                        pickupLabels[formData.pickup_gacha] || '-';
+                }
+                
+                // 新キャラ
+                const newCharLabels = {'1': 'あり', '0': 'なし'};
+                if (conditionItems[1]) {
+                    conditionItems[1].querySelector('.condition-value').textContent = 
+                        newCharLabels[formData.new_character] || '-';
+                }
+                
+                // 無料ガチャ有無
+                const freeGachaLabels = {'free': '無料', 'paid': '有料', 'undecided': '未定'};
+                if (conditionItems[2]) {
+                    conditionItems[2].querySelector('.condition-value').textContent = 
+                        freeGachaLabels[formData.free_gacha] || '-';
+                }
+                
+                // 消費ジェム数
+                if (conditionItems[3]) {
+                    conditionItems[3].querySelector('.condition-value').textContent = 
+                        getValue(formData.gem_consumption) + 'ジェム';
+                }
+                
+                // 消費チケット数
+                if (conditionItems[4]) {
+                    conditionItems[4].querySelector('.condition-value').textContent = 
+                        getValue(formData.ticket_consumption) + 'チケット';
+                }
+                
+                // 回数制限
+                const playLimit = getValue(formData.play_limit);
+                if (conditionItems[5]) {
+                    conditionItems[5].querySelector('.condition-value').textContent = 
+                        playLimit === '0' ? '制限なし' : playLimit + '回';
+                }
+                
+                // 参考ガチャ個数
+                if (conditionItems[6]) {
+                    conditionItems[6].querySelector('.condition-value').textContent = 
+                        getValue(formData.reference_count) + '件';
+                }
+                
+                // 表示カラム
+                const columnCount = formData.columns ? formData.columns.length : 0;
+                if (conditionItems[7]) {
+                    conditionItems[7].querySelector('.condition-value').textContent = 
+                        columnCount + '項目選択';
+                }
+                
+                console.log('入力条件を表示しました:', formData);
+            } catch (error) {
+                console.error('入力条件の表示でエラーが発生しました:', error);
+            }
+        }
+
+        // サーバーからのエラー情報を処理
+        function handleServerError() {
+            // window.serverDataの存在確認
+            if (!window.serverData) {
+                window.serverData = {
+                    errorType: '',
+                    errorMessage: '',
+                    formData: null
+                };
+            }
+            
+            const errorType = window.serverData.errorType || '';
+            const errorMessage = window.serverData.errorMessage || '';
+            let formData = window.serverData.formData;
+            
+            // ローカルストレージからデータを取得
+            if (!formData) {
+                const savedFormData = localStorage.getItem('lastFormData');
+                if (savedFormData) {
+                    try {
+                        formData = JSON.parse(savedFormData);
+                        localStorage.removeItem('lastFormData'); // 使用後は削除
+                    } catch (e) {
+                        console.error('保存されたフォームデータの解析に失敗しました:', e);
+                    }
+                }
+            }
+            
+            // エラーメッセージの取得
+            let finalErrorMessage = errorMessage;
+            if (!finalErrorMessage) {
+                const savedErrorMessage = localStorage.getItem('lastErrorMessage');
+                if (savedErrorMessage) {
+                    finalErrorMessage = savedErrorMessage;
+                    localStorage.removeItem('lastErrorMessage'); // 使用後は削除
+                }
+            }
+            
+            // 入力条件を表示
+            if (formData) {
+                displayFormData(formData);
+            }
+            
+            if (errorType === 'data_error' || finalErrorMessage) {
+                showDataError(finalErrorMessage || '該当データが取得できませんでした');
+            }
+            
+            // URLパラメータからエラー情報を取得
+            const urlParams = new URLSearchParams(window.location.search);
+            const urlError = urlParams.get('error');
+            
+            // エラー表示の判定
+            if (errorType === 'data_error' || finalErrorMessage || urlError === 'data') {
+                showDataError(finalErrorMessage || 'BigQueryからのデータ取得に失敗しました');
+            } else if (urlError) {
+                switch(urlError) {
+                    case 'nodata':
+                        showNoDataState();
+                        break;
+                    case 'ai':
+                        showAiError('Gemini APIの呼び出しに失敗しました');
+                        break;
+                    case 'connection':
+                        showDataError('ネットワーク接続エラーが発生しました');
+                        break;
+                }
+            }
+        }
+
+        // ページ読み込み時にエラー状態をチェック
+        document.addEventListener('DOMContentLoaded', handleServerError);
+    </script>
 </body>
 </html> 
