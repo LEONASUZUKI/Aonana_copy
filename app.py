@@ -286,6 +286,65 @@ def generate_report_id():
     import uuid
     return str(uuid.uuid4())[:8]
 
+@app.route('/test_connection')
+def test_connection():
+    """BigQuery接続とテーブル接続をテスト"""
+    try:
+        if not bigquery_client:
+            return jsonify({
+                'success': False,
+                'error': 'BigQueryクライアントが初期化されていません'
+            }), 500
+        
+        # 基本接続テスト
+        basic_test = bigquery_client.test_connection()
+        
+        # 全テーブルの接続テスト
+        tables_test = bigquery_client.test_tables_connection()
+        
+        # プロジェクト情報
+        project_info = bigquery_client.get_project_info()
+        
+        return jsonify({
+            'success': True,
+            'basic_connection': basic_test,
+            'tables_connection': tables_test,
+            'project_info': project_info
+        })
+        
+    except Exception as e:
+        logger.error(f"接続テストエラー: {e}")
+        return jsonify({
+            'success': False,
+            'error': f'接続テスト中にエラーが発生しました: {str(e)}'
+        }), 500
+
+@app.route('/get_table_schema/<table_name>')
+def get_table_schema(table_name):
+    """指定されたテーブルのスキーマ情報を取得"""
+    try:
+        if not bigquery_client:
+            return jsonify({
+                'success': False,
+                'error': 'BigQueryクライアントが初期化されていません'
+            }), 500
+        
+        # テーブルスキーマを取得
+        schema_info = bigquery_client.get_table_schema(table_name)
+        
+        return jsonify({
+            'success': True,
+            'table_name': table_name,
+            'schema': schema_info
+        })
+        
+    except Exception as e:
+        logger.error(f"スキーマ取得エラー: {e}")
+        return jsonify({
+            'success': False,
+            'error': f'スキーマ取得中にエラーが発生しました: {str(e)}'
+        }), 500
+
 @app.route('/add_sample_reports')
 def add_sample_reports():
     """サンプルレポートを追加（テスト用）"""
@@ -364,6 +423,32 @@ def add_sample_reports():
         return jsonify({
             'success': False,
             'error': f'サンプルレポート追加中にエラーが発生しました: {str(e)}'
+        }), 500
+
+@app.route('/test_gemini_connection')
+def test_gemini_connection():
+    """Gemini APIの接続テスト"""
+    try:
+        # Gemini接続テスト
+        test_result = gemini_client.test_connection()
+        
+        if test_result:
+            return jsonify({
+                'success': True,
+                'message': 'Gemini API接続テストが成功しました',
+                'model_info': gemini_client.get_model_info()
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'message': 'Gemini API接続テストが失敗しました'
+            }), 500
+            
+    except Exception as e:
+        logger.error(f"Gemini接続テストエラー: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
         }), 500
 
 def validate_form_data(data: Dict[str, Any]) -> Dict[str, Any]:
@@ -459,6 +544,46 @@ def query_gacha_data(form_data: Dict[str, Any]) -> Dict[str, Any]:
             'error': f'データ取得エラー: {str(e)}'
         }
 
+def call_gemini_with_retry(prompt: str, max_retries: int = 3) -> Optional[str]:
+    """
+    Gemini APIをリトライ機能付きで呼び出し
+    
+    Args:
+        prompt: プロンプト
+        max_retries: 最大リトライ回数
+        
+    Returns:
+        Optional[str]: 生成されたSQLクエリ、失敗時はNone
+    """
+    for attempt in range(max_retries):
+        try:
+            logger.info(f"Gemini API呼び出し試行 {attempt + 1}/{max_retries}")
+            
+            # Gemini API呼び出し
+            generated_query = gemini_client.generate_content(prompt)
+            
+            if generated_query:
+                logger.info("Gemini API呼び出しが成功しました")
+                return generated_query
+            else:
+                logger.warning(f"試行 {attempt + 1} でレスポンスが空でした")
+                
+        except Exception as e:
+            logger.warning(f"試行 {attempt + 1} でエラーが発生: {e}")
+            
+            if attempt < max_retries - 1:
+                # 最後の試行でない場合は待機してリトライ
+                import time
+                wait_time = (attempt + 1) * 2  # 2秒、4秒、6秒と待機
+                logger.info(f"{wait_time}秒後にリトライします...")
+                time.sleep(wait_time)
+            else:
+                # 最後の試行でも失敗した場合はエラーを発生
+                logger.error(f"最大リトライ回数に達しました: {e}")
+                return None
+    
+    return None
+
 def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
     """Geminiを使用して類似度検索クエリを生成"""
     try:
@@ -492,10 +617,19 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 - 無料ガチャ有無: {free_gacha_condition}
 
 ## 重み付け（重要度順）
-1. **優先度1（最重要）**: 新キャラ含有の一致 - FrameJasonPrizeカラムに新キャラ情報が含まれているかで判定
-2. **優先度2**: ジェム数の近似値 - GemValueカラムで±30%の範囲で類似度計算
+1. **優先度1（最重要）**: 新キャラ含有の一致 - FrameJasonPrizeカラムの配列内で新キャラ情報を判定
+2. **優先度2**: ジェム数の近似値 - TotalGemValueカラムで±30%の範囲で類似度計算
 3. **優先度3**: ピックアップフラグの一致 - PickUpFlagカラムで判定
 4. **優先度4**: 回数制限の近似値 - PlayLimitカラムで±50%の範囲で類似度計算
+
+## 新キャラ判定の方法（重要）
+FrameJasonPrizeは ARRAY<STRUCT<name STRING, mCharaId STRING>> 型です。
+新キャラの判定は以下の方法で行ってください：
+
+1. **配列内の各要素をチェック**: `ARRAY_LENGTH(FrameJasonPrize) > 0`
+2. **新キャラフラグの確認**: 配列内の構造体に新キャラを示すフラグがあるかチェック
+3. **代替方法**: キャラ名に"新"や"new"などの文字が含まれているかチェック
+4. **JSON関数は使用不可**: `JSON_EXTRACT_SCALAR`は使用しないでください
 
 ## 類似度スコア計算ルール
 - 新キャラ含有一致: +100ポイント
@@ -504,28 +638,106 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 - 回数制限近似度: +20ポイント（完全一致）〜+5ポイント（50%差）
 
 ## 無料ガチャフィルター
-- free: GemValue = 0 AND PointValue = 0
-- paid: GemValue > 0 OR PointValue > 0
+- free: TotalGemValue = 0 AND PointValue = 0
+- paid: TotalGemValue > 0 OR PointValue > 0
 - undecided: 制限なし
 
-## テーブル情報
-- テーブル: `{GCPConfig.PROJECT_ID}.{GCPConfig.BIGQUERY_DATASET_ID}.{GCPConfig.BIGQUERY_TABLE_ID}`
-- 選択カラム: {selected_columns}
+## テーブル構造（重要）
+### 基本情報テーブル: `{GCPConfig.BIGQUERY_TABLE_BASIC_INFO}` (t1)
+- mGachaCategoryId (int): ガチャID
+- GachaName (str): ガチャ名
+- GachaStartAt (date): 開始日
+- GachaEndAt (date): 終了日
+- PlayLimit (int): 回数制限
+- PickUpFlag (int): ピックアップフラグ
+- GachaRenzokuCount (int): 連続数
+
+### ジェム・プレイ回数テーブル: `{GCPConfig.BIGQUERY_TABLE_GEM_PLAY_COUNT}` (t2)
+- mGachaCategoryId (int): ガチャID
+- GachaName (str): ガチャ名
+- GemFlag (int): ジェムフラグ
+- PointName (str): ポイント名
+- PointValue (int): ポイント値
+- PaidPlayCount (float): 課金プレイ回数
+- NonPaidPlayCount (float): 非課金プレイ回数
+- TotalGemValue (int): 総ジェム値
+- TotalPlayHigh (float): 課金high層の割合
+- TotalPlayMiddle (float): 課金middle層の割合
+- TotalPlayLow (float): 課金low層の割合
+- TotalPlayZero (float): 無課金層の割合
+- GachaRenzokuCount (int): 連続数
+
+### グループ・排出率テーブル: `{GCPConfig.BIGQUERY_TABLE_GROUP_RATE}` (t3)
+- mGachaCategoryId (int): ガチャID
+- GroupedGroupName (str): グループ名
+- GroupName (str): 枠名
+- FrameId (int): フレームID
+- FrameRate (int): 排出率
+- FrameCount (int): アイテム数
+- FrameJasonPrize (ARRAY<STRUCT<name STRING, mCharaId STRING>>): キャラ情報の配列
+- FramePickUpLimit (int): ピックアップ制限
+- GachaRenzokuCount (int): 連続数
+
+## テーブル結合ルール
+- t1 (基本情報) ←→ t2 (ジェム・プレイ回数): mGachaCategoryId
+- t1 (基本情報) ←→ t3 (グループ・排出率): mGachaCategoryId
+- 必ず3つのテーブルを結合すること
+
+## テーブル名の指定ルール（重要）
+**必ず完全修飾名を使用してください：**
+- 基本情報テーブル: `rudel-da-training.kensyu_dm.gacha_basic_info`
+- ジェム・プレイ回数テーブル: `rudel-da-training.kensyu_dm.gacha_gem_play_count`
+- グループ・排出率テーブル: `rudel-da-training.kensyu_dm.gacha_group_rate`
+
+**短縮名（gacha_basic_info等）は使用しないでください。**
+
+## カラム参照ルール
+- PlayLimit, PickUpFlag, GachaStartAt → t1テーブル
+- PointValue, TotalGemValue, PaidPlayCount, NonPaidPlayCount → t2テーブル
+- FrameJasonPrize, FrameRate, FrameCount → t3テーブル
+
+## 重要: カラム名の注意点
+- 結合キー: `mGachaCategoryId` (大文字のI、小文字のdではない)
+- ジェム消費数: `TotalGemValue` (t2テーブル)
+- 新キャラ判定: `FrameJasonPrize` (t3テーブル)は配列型、JSON関数は使用不可
+
+## ARRAY<STRUCT>型の処理方法
+FrameJasonPrizeカラムは配列型なので、以下の関数を使用してください：
+- `ARRAY_LENGTH(FrameJasonPrize)` - 配列の長さ
+- `FrameJasonPrize[OFFSET(0)]` - 配列の最初の要素
+- `FrameJasonPrize[OFFSET(0)].name` - 最初の要素のnameフィールド
+- `FrameJasonPrize[OFFSET(0)].mCharaId` - 最初の要素のmCharaIdフィールド
 
 ## 要求事項
 1. similarity_scoreカラムを追加して類似度を数値で表示
-2. similarity_score DESC, GachaStartAt DESC の順でソート
+2. similarity_score DESC, t1.GachaStartAt DESC の順でソート
 3. 最大{form_data['reference_count']}件取得
-4. 新キャラ判定はFrameJasonPrizeカラムのJSON内容を解析（新キャラの場合は通常"new"や"新"などの文字が含まれる）
+4. 選択カラム: {selected_columns}
+5. テーブルエイリアスを正しく使用すること
 
-**SQLクエリのみを出力してください。説明文は不要です。**
+**重要: SQLクエリのみを出力してください。説明文、コメント、マークダウン記号は一切含めないでください。**
+
+**特に重要な点:**
+- テーブル名は必ず完全修飾名（`rudel-da-training.kensyu_dm.テーブル名`）を使用
+- 短縮名（`テーブル名`のみ）は使用しない
+- プロジェクトID、データセットID、テーブルIDを全て含める
         """
         
         logger.info("Geminiにクエリ生成を依頼中...")
-        generated_query = gemini_client.generate_content(prompt)
+        
+        # リトライ機能付きでGemini APIを呼び出し
+        generated_query = call_gemini_with_retry(prompt)
+        
+        if generated_query is None:
+            logger.error("Gemini APIの呼び出しに失敗しました")
+            return None
+        
+        # 生成されたクエリの内容をログ出力
+        logger.info(f"Gemini生成クエリ（生）: {generated_query}")
         
         # クエリの前後の不要な文字を除去
         cleaned_query = clean_generated_query(generated_query)
+        logger.info(f"Gemini生成クエリ（クリーン後）: {cleaned_query}")
         
         # 基本的なバリデーション
         if not validate_generated_query(cleaned_query):
@@ -582,12 +794,26 @@ def validate_generated_query(query: str) -> bool:
             logger.error(f"危険なキーワード '{keyword}' が検出されました")
             return False
     
-    # テーブル名の確認
-    expected_table = f"{GCPConfig.PROJECT_ID}.{GCPConfig.BIGQUERY_DATASET_ID}.{GCPConfig.BIGQUERY_TABLE_ID}"
-    if expected_table not in query:
+    # テーブル名の確認（いずれかのテーブルが含まれているかチェック）
+    expected_tables = [
+        f"{GCPConfig.PROJECT_ID}.{GCPConfig.BIGQUERY_DATASET_ID}.{GCPConfig.BIGQUERY_TABLE_BASIC_INFO}",
+        f"{GCPConfig.PROJECT_ID}.{GCPConfig.BIGQUERY_DATASET_ID}.{GCPConfig.BIGQUERY_TABLE_GEM_PLAY_COUNT}",
+        f"{GCPConfig.PROJECT_ID}.{GCPConfig.BIGQUERY_DATASET_ID}.{GCPConfig.BIGQUERY_TABLE_GROUP_RATE}"
+    ]
+    
+    # 各テーブルの存在確認
+    found_tables = []
+    for table in expected_tables:
+        if table in query:
+            found_tables.append(table)
+    
+    if not found_tables:
         logger.error("期待されるテーブル名が見つかりません")
+        logger.error(f"期待されるテーブル: {expected_tables}")
+        logger.error(f"実際のクエリ: {query[:200]}...")  # 最初の200文字を表示
         return False
     
+    logger.info(f"見つかったテーブル: {found_tables}")
     return True
 
 def analyze_with_gemini(form_data: Dict[str, Any], query_data: List[Dict]) -> str:
