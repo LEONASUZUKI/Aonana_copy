@@ -20,8 +20,8 @@
                     </div>
                 </button>
                 <div class="menu-dropdown" id="menuDropdown">
-                    <div class="menu-item">HOME</div>
-                    <div class="menu-item">HISTORY</div>
+                    <div class="menu-item" onclick="goToHome()">HOME</div>
+                    <div class="menu-item" onclick="goToHistory()">HISTORY</div>
                 </div>
             </div>
         </div>
@@ -421,9 +421,51 @@
             });
         });
 
+        // ハンバーガーメニューの制御
+        function toggleMenu() {
+            const dropdown = document.getElementById('menuDropdown');
+            const hamburgerIcon = document.querySelector('.hamburger-icon');
+            
+            dropdown.classList.toggle('show');
+            hamburgerIcon.classList.toggle('active');
+        }
+
+        // メニュー外クリックで閉じる
+        document.addEventListener('click', function(event) {
+            const menu = document.querySelector('.hamburger-menu');
+            const dropdown = document.getElementById('menuDropdown');
+            const hamburgerIcon = document.querySelector('.hamburger-icon');
+            
+            if (!menu.contains(event.target)) {
+                dropdown.classList.remove('show');
+                hamburgerIcon.classList.remove('active');
+            }
+        });
+
+        // ナビゲーション関数
+        function goToHome() {
+            window.location.href = '/';
+        }
+
+        function goToHistory() {
+            window.location.href = '/history';
+        }
+
         // 初期化
         document.addEventListener('DOMContentLoaded', function() {
             updateResourceConsumption('undecided');
+            
+            // メニューアイテムにクリックイベントを追加
+            document.querySelectorAll('.menu-item').forEach(item => {
+                item.addEventListener('click', function() {
+                    const text = this.textContent.trim();
+                    if (text === 'HOME') {
+                        goToHome();
+                    } else if (text === 'HISTORY') {
+                        goToHistory();
+                    }
+                });
+            });
         });
     </script>
 </body>
