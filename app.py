@@ -3,7 +3,7 @@ from flask_cors import CORS
 import json
 import logging
 from datetime import datetime
-from typing import Dict, List, Any
+from typing import Dict, List, Any, Optional
 
 # 自作モジュールのインポート
 from app.bigquery_client import BigQueryClient
