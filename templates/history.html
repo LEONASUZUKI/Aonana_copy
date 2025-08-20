@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>履歴 - ガチャ分析レポート</title>
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+    <!-- ヘッダー -->
+    <header class="app-header">
+        <div class="header-content">
+            <h1 class="app-title">ガチャ分析レポート作成</h1>
+            <div class="hamburger-menu">
+                <button class="hamburger-btn" onclick="toggleMenu()">
+                    <div class="hamburger-icon">
+                        <div class="hamburger-line"></div>
+                        <div class="hamburger-line"></div>
+                        <div class="hamburger-line"></div>
+                    </div>
+                </button>
+                <div class="menu-dropdown" id="menuDropdown">
+                    <div class="menu-item" onclick="goToHome()">HOME</div>
+                    <div class="menu-item active" onclick="goToHistory()">HISTORY</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <div class="history-container">
+        
+        <!-- フィルター -->
+        <div class="history-filter">
+            <select id="dateFilter" class="filter-select">
+                <option value="all">日付順</option>
+                <option value="today">今日</option>
+                <option value="week">1週間以内</option>
+                <option value="month">1ヶ月以内</option>
+            </select>
+        </div>
+
+        <!-- レポートグリッド -->
+        <div class="reports-grid" id="reportsGrid">
+            
+            <!-- 新規作成カード -->
+            <div class="report-card new-report-card" onclick="goToHome()">
+                <div class="new-report-content">
+                    <div class="new-report-icon">+</div>
+                </div>
+            </div>
+
+            <!-- 保存されたレポートカード（動的に生成） -->
+            <!-- JavaScript で生成されます -->
+
+        </div>
+
+        <!-- ページネーション -->
+        <div class="pagination" id="pagination">
+            <button class="page-btn active">1</button>
+            <button class="page-btn">2</button>
+            <button class="page-btn">3</button>
+            <button class="page-btn">4</button>
+            <button class="page-btn">5</button>
+        </div>
+
+    </div>
+
+    <!-- レポート詳細モーダル -->
+    <div class="modal-overlay" id="reportDetailModal" style="display: none;" onclick="closeDetailModal(event)">
+        <div class="modal-content report-detail-content" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3 id="modalReportName">レポート詳細</h3>
+                <button class="modal-close" onclick="closeDetailModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="report-detail-info">
+                    <div class="detail-item">
+                        <span class="detail-label">作成日時:</span>
+                        <span class="detail-value" id="modalCreatedAt">-</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">レポートID:</span>
+                        <span class="detail-value" id="modalReportId">-</span>
+                    </div>
+                </div>
+                <div class="report-conditions" id="modalConditions">
+                    <!-- 条件詳細がここに表示されます -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="action-button secondary" onclick="closeDetailModal()">
+                    閉じる
+                </button>
+                <button class="action-button" onclick="viewFullReport()">
+                    レポートを開く
+                </button>
+                <button class="action-button delete-btn" onclick="deleteReport()">
+                    削除
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript -->
+    <script>
+        let currentReportId = null;
+        let allReports = [];
+
+        // ハンバーガーメニューの制御
+        function toggleMenu() {
+            const dropdown = document.getElementById('menuDropdown');
+            const hamburgerIcon = document.querySelector('.hamburger-icon');
+            
+            dropdown.classList.toggle('show');
+            hamburgerIcon.classList.toggle('active');
+        }
+
+        // メニュー外クリックで閉じる
+        document.addEventListener('click', function(event) {
+            const menu = document.querySelector('.hamburger-menu');
+            const dropdown = document.getElementById('menuDropdown');
+            const hamburgerIcon = document.querySelector('.hamburger-icon');
+            
+            if (!menu.contains(event.target)) {
+                dropdown.classList.remove('show');
+                hamburgerIcon.classList.remove('active');
+            }
+        });
+
+        // ナビゲーション関数
+        function goToHome() {
+            window.location.href = '/';
+        }
+
+        function goToHistory() {
+            window.location.href = '/history';
+        }
+
+        // レポートカードを生成
+        function createReportCard(report) {
+            const card = document.createElement('div');
+            card.className = 'report-card';
+            card.onclick = () => openReportDetail(report.id);
+
+            const date = new Date(report.saved_at || report.timestamp);
+            const formattedDate = `${date.getFullYear()}/${(date.getMonth()+1).toString().padStart(2,'0')}/${date.getDate().toString().padStart(2,'0')} ${date.getHours().toString().padStart(2,'0')}:${date.getMinutes().toString().padStart(2,'0')}`;
+
+            card.innerHTML = `
+                <div class="report-header">
+                    <div class="report-date">${formattedDate}</div>
+                </div>
+                <div class="report-title">${report.name}</div>
+                <div class="report-preview">
+                    ${generateReportPreview(report)}
+                </div>
+                <div class="report-tags">
+                    ${generateReportTags(report)}
+                </div>
+                <div class="report-actions">
+                    <button class="report-action-btn" onclick="event.stopPropagation(); copyReport('${report.id}')">
+                        📋
+                    </button>
+                </div>
+            `;
+
+            return card;
+        }
+
+        // レポートプレビューを生成
+        function generateReportPreview(report) {
+            const formData = report.form_data;
+            if (!formData) return '条件情報なし';
+
+            const lines = [];
+            if (formData.pickup_gacha) {
+                const pickupLabels = {'1': 'ピックアップあり', '0': 'ピックアップなし', '-1': 'ピックアップ未定'};
+                lines.push(pickupLabels[formData.pickup_gacha] || '');
+            }
+            if (formData.new_character) {
+                const newCharLabels = {'1': '新キャラあり', '0': '新キャラなし'};
+                lines.push(newCharLabels[formData.new_character] || '');
+            }
+            if (formData.gem_consumption && formData.gem_consumption !== '0') {
+                lines.push(`ジェム${formData.gem_consumption}個`);
+            }
+            if (formData.reference_count) {
+                lines.push(`参考${formData.reference_count}件`);
+            }
+
+            return lines.slice(0, 3).join('、') + (lines.length > 3 ? '...' : '');
+        }
+
+        // レポートタグを生成
+        function generateReportTags(report) {
+            const tags = [];
+            const formData = report.form_data;
+            
+            if (formData) {
+                if (formData.pickup_gacha === '1') tags.push('ピックアップ');
+                if (formData.new_character === '1') tags.push('新キャラ');
+                if (formData.free_gacha === 'free') tags.push('無料');
+                if (formData.free_gacha === 'paid') tags.push('有料');
+            }
+
+            if (report.error_info && report.error_info.hasError) {
+                tags.push('エラー');
+            }
+
+            return tags.map(tag => `<span class="report-tag">${tag}</span>`).join('');
+        }
+
+        // レポート詳細を開く
+        function openReportDetail(reportId) {
+            const report = allReports.find(r => r.id === reportId);
+            if (!report) return;
+
+            currentReportId = reportId;
+            
+            document.getElementById('modalReportName').textContent = report.name;
+            document.getElementById('modalCreatedAt').textContent = new Date(report.saved_at || report.timestamp).toLocaleString('ja-JP');
+            document.getElementById('modalReportId').textContent = report.id;
+
+            // 条件詳細を表示
+            const conditionsDiv = document.getElementById('modalConditions');
+            conditionsDiv.innerHTML = generateConditionsDetail(report.form_data);
+
+            document.getElementById('reportDetailModal').style.display = 'flex';
+        }
+
+        // 条件詳細を生成
+        function generateConditionsDetail(formData) {
+            if (!formData) return '<p>条件情報がありません</p>';
+
+            const pickupLabels = {'1': 'あり', '0': 'なし', '-1': '未定'};
+            const newCharLabels = {'1': 'あり', '0': 'なし'};
+            const freeGachaLabels = {'free': '無料', 'paid': '有料', 'undecided': '未定'};
+
+            return `
+                <div class="conditions-grid">
+                    <div class="condition-item">
+                        <span class="condition-label">ピックアップ:</span>
+                        <span class="condition-value">${pickupLabels[formData.pickup_gacha] || '-'}</span>
+                    </div>
+                    <div class="condition-item">
+                        <span class="condition-label">新キャラ:</span>
+                        <span class="condition-value">${newCharLabels[formData.new_character] || '-'}</span>
+                    </div>
+                    <div class="condition-item">
+                        <span class="condition-label">無料ガチャ有無:</span>
+                        <span class="condition-value">${freeGachaLabels[formData.free_gacha] || '-'}</span>
+                    </div>
+                    <div class="condition-item">
+                        <span class="condition-label">消費ジェム数:</span>
+                        <span class="condition-value">${formData.gem_consumption || '0'}ジェム</span>
+                    </div>
+                    <div class="condition-item">
+                        <span class="condition-label">消費チケット数:</span>
+                        <span class="condition-value">${formData.ticket_consumption || '0'}チケット</span>
+                    </div>
+                    <div class="condition-item">
+                        <span class="condition-label">回数制限:</span>
+                        <span class="condition-value">${formData.play_limit === '0' ? '制限なし' : (formData.play_limit || '0') + '回'}</span>
+                    </div>
+                    <div class="condition-item">
+                        <span class="condition-label">参考ガチャ個数:</span>
+                        <span class="condition-value">${formData.reference_count || '0'}件</span>
+                    </div>
+                    <div class="condition-item">
+                        <span class="condition-label">表示カラム:</span>
+                        <span class="condition-value">${formData.columns ? formData.columns.length : 0}項目選択</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        // モーダルを閉じる
+        function closeDetailModal(event) {
+            if (event && event.target !== event.currentTarget) return;
+            document.getElementById('reportDetailModal').style.display = 'none';
+            currentReportId = null;
+        }
+
+        // レポートを開く
+        function viewFullReport() {
+            if (currentReportId) {
+                // TODO: レポート詳細画面への遷移を実装
+                alert('レポート詳細画面への遷移は実装予定です');
+            }
+        }
+
+        // レポートを削除
+        function deleteReport() {
+            if (!currentReportId) return;
+            
+            if (confirm('このレポートを削除しますか？')) {
+                // サーバーに削除リクエストを送信
+                fetch(`/delete_report/${currentReportId}`, {
+                    method: 'DELETE'
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        closeDetailModal();
+                        loadReports(); // レポート一覧を再読み込み
+                    } else {
+                        alert('削除に失敗しました: ' + data.error);
+                    }
+                })
+                .catch(error => {
+                    console.error('削除エラー:', error);
+                    alert('削除中にエラーが発生しました');
+                });
+            }
+        }
+
+        // レポートをコピー
+        function copyReport(reportId) {
+            // TODO: レポートのコピー機能を実装
+            alert('レポートのコピー機能は実装予定です');
+        }
+
+        // レポート一覧を読み込み
+        function loadReports() {
+            fetch('/get_reports')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        allReports = data.reports;
+                        displayReports(allReports);
+                    } else {
+                        console.error('レポート取得エラー:', data.error);
+                    }
+                })
+                .catch(error => {
+                    console.error('レポート取得エラー:', error);
+                });
+        }
+
+        // レポートを表示
+        function displayReports(reports) {
+            const grid = document.getElementById('reportsGrid');
+            
+            // 新規作成カード以外を削除
+            const existingCards = grid.querySelectorAll('.report-card:not(.new-report-card)');
+            existingCards.forEach(card => card.remove());
+
+            // レポートカードを追加
+            reports.forEach(report => {
+                const card = createReportCard(report);
+                grid.appendChild(card);
+            });
+
+            // レポートがない場合のメッセージ
+            if (reports.length === 0) {
+                const emptyMessage = document.createElement('div');
+                emptyMessage.className = 'empty-message';
+                emptyMessage.innerHTML = `
+                    <div class="empty-icon">📊</div>
+                    <h3>保存されたレポートがありません</h3>
+                    <p>新しいガチャ分析を実行してレポートを作成しましょう</p>
+                `;
+                grid.appendChild(emptyMessage);
+            }
+        }
+
+        // フィルター機能
+        document.getElementById('dateFilter').addEventListener('change', function() {
+            const filterValue = this.value;
+            let filteredReports = [...allReports];
+
+            if (filterValue !== 'all') {
+                const now = new Date();
+                const filterDate = new Date();
+
+                switch (filterValue) {
+                    case 'today':
+                        filterDate.setHours(0, 0, 0, 0);
+                        break;
+                    case 'week':
+                        filterDate.setDate(now.getDate() - 7);
+                        break;
+                    case 'month':
+                        filterDate.setMonth(now.getMonth() - 1);
+                        break;
+                }
+
+                filteredReports = allReports.filter(report => {
+                    const reportDate = new Date(report.saved_at || report.timestamp);
+                    return reportDate >= filterDate;
+                });
+            }
+
+            displayReports(filteredReports);
+        });
+
+        // ページ読み込み時にレポートを取得
+        document.addEventListener('DOMContentLoaded', function() {
+            loadReports();
+        });
+
+        // エスケープキーでモーダルを閉じる
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                closeDetailModal();
+            }
+        });
+    </script>
+</body>
+</html> 
