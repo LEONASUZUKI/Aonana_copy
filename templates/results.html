@@ -633,11 +633,147 @@
             resultsContainer.insertBefore(reportInfo, firstSection);
         }
         
+        // 分析結果を表示
+        function displayAnalysisResults(analysisData) {
+            try {
+                console.log('分析結果を表示中:', analysisData);
+                
+                // Gemini分析結果の表示
+                if (analysisData.analysis) {
+                    displayGeminiAnalysis(analysisData.analysis);
+                }
+                
+                // 類似ガチャデータの表示
+                if (analysisData.query_result) {
+                    displaySimilarGachaData(analysisData.query_result);
+                }
+                
+                // 取得件数の表示
+                if (analysisData.result_count !== undefined) {
+                    const resultsCount = document.querySelector('.results-count strong');
+                    if (resultsCount) {
+                        resultsCount.textContent = analysisData.result_count;
+                    }
+                }
+                
+            } catch (error) {
+                console.error('分析結果の表示でエラーが発生しました:', error);
+            }
+        }
+        
+        // Gemini分析結果を表示
+        function displayGeminiAnalysis(analysis) {
+            try {
+                const summaryPlaceholder = document.getElementById('summaryPlaceholder');
+                if (summaryPlaceholder && analysis) {
+                    // プレースホルダーを非表示にして分析結果を表示
+                    summaryPlaceholder.style.display = 'none';
+                    
+                    // 分析結果のHTMLを作成
+                    const analysisHTML = 
+                        '<div class="gemini-analysis-result">' +
+                            '<div class="analysis-header">' +
+                                '<div class="gemini-icon">🤖</div>' +
+                                '<div class="analysis-title">' +
+                                    '<h4>Gemini 2.5 Pro による分析結果</h4>' +
+                                '</div>' +
+                            '</div>' +
+                            '<div class="analysis-content">' +
+                                '<div class="analysis-text">' + analysis + '</div>' +
+                            '</div>' +
+                        '</div>';
+                    
+                    // 分析結果を挿入
+                    summaryPlaceholder.insertAdjacentHTML('afterend', analysisHTML);
+                }
+            } catch (error) {
+                console.error('Gemini分析結果の表示でエラーが発生しました:', error);
+            }
+        }
+        
+        // 類似ガチャデータを表示
+        function displaySimilarGachaData(data) {
+            try {
+                const tablePlaceholder = document.getElementById('normalPlaceholder');
+                if (tablePlaceholder && data && data.length > 0) {
+                    // プレースホルダーを非表示
+                    tablePlaceholder.style.display = 'none';
+                    
+                    // テーブルのHTMLを作成
+                    let tableHTML = `
+                        <div class="data-table">
+                            <table class="gacha-table">
+                                <thead>
+                                    <tr>
+                    `;
+                    
+                    // ヘッダー行を作成（最初のデータからカラム名を取得）
+                    const columns = Object.keys(data[0]);
+                    columns.forEach(column => {
+                        tableHTML += `<th>${column}</th>`;
+                    });
+                    tableHTML += '</tr></thead><tbody>';
+                    
+                    // データ行を作成
+                    data.forEach(row => {
+                        tableHTML += '<tr>';
+                        columns.forEach(column => {
+                            let cellValue = row[column];
+                            
+                            // 配列やオブジェクトの場合は適切に表示
+                            if (Array.isArray(cellValue)) {
+                                cellValue = cellValue.map(item => {
+                                    if (typeof item === 'object') {
+                                        return Object.entries(item)
+                                            .map(([key, value]) => `${key}: ${value}`)
+                                            .join(', ');
+                                    }
+                                    return item;
+                                }).join(' | ');
+                            } else if (typeof cellValue === 'object' && cellValue !== null) {
+                                cellValue = Object.entries(cellValue)
+                                    .map(([key, value]) => `${key}: ${value}`)
+                                    .join(', ');
+                            }
+                            
+                            tableHTML += `<td>${cellValue || '-'}</td>`;
+                        });
+                        tableHTML += '</tr>';
+                    });
+                    
+                    tableHTML += '</tbody></table></div>';
+                    
+                    // テーブルを挿入
+                    tablePlaceholder.insertAdjacentHTML('afterend', tableHTML);
+                }
+            } catch (error) {
+                console.error('類似ガチャデータの表示でエラーが発生しました:', error);
+            }
+        }
+        
         // ページ読み込み時にエラー状態とレポートデータをチェック
         document.addEventListener('DOMContentLoaded', function() {
             handleServerError();
             handleReportData();
+            
+            // 分析結果データの確認
+            checkAnalysisResults();
         });
+        
+        // 分析結果データの確認
+        function checkAnalysisResults() {
+            try {
+                // ローカルストレージから分析結果を取得
+                const savedAnalysisData = localStorage.getItem('lastAnalysisData');
+                if (savedAnalysisData) {
+                    const analysisData = JSON.parse(savedAnalysisData);
+                    displayAnalysisResults(analysisData);
+                    localStorage.removeItem('lastAnalysisData'); // 使用後は削除
+                }
+            } catch (error) {
+                console.error('分析結果データの確認でエラーが発生しました:', error);
+            }
+        }
     </script>
 </body>
-</html> 
+</html> </html>

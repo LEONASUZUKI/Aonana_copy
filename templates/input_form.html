@@ -403,6 +403,14 @@
             .then(response => response.json())
             .then(data => {
                 if (data.success) {
+                    // 分析結果データをローカルストレージに保存
+                    if (data.analysis_data) {
+                        localStorage.setItem('lastAnalysisData', JSON.stringify(data.analysis_data));
+                    }
+                    
+                    // フォームデータも保存
+                    localStorage.setItem('lastFormData', JSON.stringify(formData));
+                    
                     alert('分析が完了しました！');
                     window.location.href = '/results';
                 } else if (data.redirect) {

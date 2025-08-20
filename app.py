@@ -109,7 +109,9 @@ def analyze_gacha():
         return jsonify({
             'success': True,
             'message': '分析が完了しました',
-            'data': result_data
+            'data': result_data,
+            'redirect': '/results',
+            'analysis_data': result_data
         })
         
     except Exception as e:
@@ -708,12 +710,103 @@ FrameJasonPrizeカラムは配列型なので、以下の関数を使用して�
 - `FrameJasonPrize[OFFSET(0)].name` - 最初の要素のnameフィールド
 - `FrameJasonPrize[OFFSET(0)].mCharaId` - 最初の要素のmCharaIdフィールド
 
+## 新キャラ判定の正しい実装例
+```sql
+-- 正しい実装例（相関サブクエリなし）
+SELECT t1.*, t2.*, t3.*,
+CASE 
+    WHEN ARRAY_LENGTH(t3.FrameJasonPrize) > 0 
+    AND (t3.FrameJasonPrize[OFFSET(0)].name LIKE '%新%' 
+         OR t3.FrameJasonPrize[OFFSET(0)].name LIKE '%new%')
+    THEN 1 
+    ELSE 0 
+END AS has_new_char
+
+-- または、UNNESTをJOINで使用
+SELECT t1.*, t2.*, t3.*, p.name,
+CASE 
+    WHEN p.name LIKE '%新%' OR p.name LIKE '%new%' 
+    THEN 1 
+    ELSE 0 
+END AS has_new_char
+FROM t1 JOIN t2 JOIN t3
+LEFT JOIN UNNEST(t3.FrameJasonPrize) AS p
+
+-- 間違った実装例（使用不可）
+EXISTS(SELECT 1 FROM UNNEST(t3.FrameJasonPrize) AS p WHERE ...)  -- ❌ 相関サブクエリ
+BOOL_OR(p.name LIKE '%新%')  -- ❌ この関数は存在しない
+```
+
+## 重要: 相関サブクエリの制約
+**BigQueryでは相関サブクエリが使用できません。以下の方法を使用してください：**
+1. **CASE文**: 直接的な条件判定
+2. **LEFT JOIN + UNNEST**: 配列を展開してJOIN
+3. **ARRAY関数**: 配列内の要素を直接アクセス
+
 ## 要求事項
 1. similarity_scoreカラムを追加して類似度を数値で表示
 2. similarity_score DESC, t1.GachaStartAt DESC の順でソート
 3. 最大{form_data['reference_count']}件取得
 4. 選択カラム: {selected_columns}
 5. テーブルエイリアスを正しく使用すること
+
+## クエリ構造の制約（重要）
+**以下の構造を使用してください：**
+```sql
+-- 正しい構造例
+SELECT 
+    t1.GachaName,
+    t1.GachaStartAt,
+    -- その他のカラム
+    CASE 
+        WHEN ARRAY_LENGTH(t3.FrameJasonPrize) > 0 
+        AND (t3.FrameJasonPrize[OFFSET(0)].name LIKE '%新%' 
+             OR t3.FrameJasonPrize[OFFSET(0)].name LIKE '%new%')
+        THEN 100  -- 新キャラ含有一致
+        ELSE 0 
+    END +
+    CASE 
+        WHEN ABS(t2.TotalGemValue - {form_data['gem_consumption']}) / {form_data['gem_consumption']} <= 0.3
+        THEN 50 - ABS(t2.TotalGemValue - {form_data['gem_consumption']}) / {form_data['gem_consumption']} * 30
+        ELSE 0 
+    END +
+    CASE 
+        WHEN t1.PickUpFlag = {form_data['pickup_gacha']} THEN 30
+        ELSE 0 
+    END +
+    CASE 
+        WHEN ABS(t1.PlayLimit - {form_data['play_limit']}) / GREATEST({form_data['play_limit']}, 1) <= 0.5
+        THEN 20 - ABS(t1.PlayLimit - {form_data['play_limit']}) / GREATEST({form_data['play_limit']}, 1) * 20
+        ELSE 0 
+    END AS similarity_score
+FROM `{GCPConfig.BIGQUERY_TABLE_BASIC_INFO}` AS t1
+INNER JOIN `{GCPConfig.BIGQUERY_TABLE_GEM_PLAY_COUNT}` AS t2 
+    ON t1.mGachaCategoryId = t2.mGachaCategoryId
+INNER JOIN `{GCPConfig.BIGQUERY_TABLE_GROUP_RATE}` AS t3 
+    ON t1.mGachaCategoryId = t3.mGachaCategoryId
+WHERE 
+    CASE 
+        WHEN '{form_data['free_gacha']}' = 'free' THEN (t2.TotalGemValue = 0 AND t2.PointValue = 0)
+        WHEN '{form_data['free_gacha']}' = 'paid' THEN (t2.TotalGemValue > 0 OR t2.PointValue > 0)
+        ELSE TRUE
+    END
+ORDER BY similarity_score DESC, t1.GachaStartAt DESC
+LIMIT {form_data['reference_count']}
+```
+
+## BigQuery関数制約（重要）
+**使用可能な関数のみを使用してください：**
+- **論理演算**: `AND`, `OR`, `NOT` (演算子)
+- **集計関数**: `MAX`, `MIN`, `SUM`, `AVG`, `COUNT`
+- **条件分岐**: `CASE WHEN ... THEN ... ELSE ... END`
+- **配列関数**: `ARRAY_LENGTH`, `UNNEST`, `OFFSET`
+- **文字列関数**: `LIKE`, `CONCAT`, `SUBSTR`
+- **数値関数**: `ABS`, `ROUND`, `CAST`
+
+**使用不可の関数:**
+- `BOOL_OR` ❌ (存在しない)
+- `BOOL_AND` ❌ (存在しない)
+- `JSON_EXTRACT_SCALAR` ❌ (ARRAY<STRUCT>型には使用不可)
 
 **重要: SQLクエリのみを出力してください。説明文、コメント、マークダウン記号は一切含めないでください。**
 
@@ -792,6 +885,22 @@ def validate_generated_query(query: str) -> bool:
     for keyword in dangerous_keywords:
         if keyword in query_upper:
             logger.error(f"危険なキーワード '{keyword}' が検出されました")
+            return False
+    
+    # 存在しない関数の確認
+    invalid_functions = ['BOOL_OR', 'BOOL_AND', 'JSON_EXTRACT_SCALAR']
+    for func in invalid_functions:
+        if func in query_upper:
+            logger.error(f"使用不可の関数 '{func}' が検出されました")
+            logger.error(f"この関数はBigQueryに存在しません")
+            return False
+    
+    # 相関サブクエリの確認
+    correlated_patterns = ['EXISTS(', 'IN (', 'NOT IN (', '> ANY(', '< ALL(']
+    for pattern in correlated_patterns:
+        if pattern in query_upper:
+            logger.error(f"相関サブクエリの可能性: '{pattern}' が検出されました")
+            logger.error(f"BigQueryでは相関サブクエリが使用できません")
             return False
     
     # テーブル名の確認（いずれかのテーブルが含まれているかチェック）
