@@ -634,7 +634,7 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 1. **優先度1（最重要）**: ピックアップフラグの一致 - PickUpFlagカラムで判定
 2. **優先度2**: 回数制限の近似値 - PlayLimitカラムで±30%の範囲で類似度計算
 3. **優先度3**: ジェム数の近似値 - TotalGemValueカラムで±30%の範囲で類似度計算
-4. **優先度4**: 新キャラ含有の一致 - 
+4. **優先度4**: 回転回数（PaidPlayCount + NonPaidPlayCount）の上位性 - より多くの回転回数を持つガチャを優先
 
 ## 新キャラ判定の方法
 新キャラ判定フラグは制作中です。
@@ -644,7 +644,7 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 - ピックアップフラグの一致: +100ポイント
 - 回数制限の近似値: +70ポイント（完全一致）〜+50ポイント（30%差）
 - ジェム数の近似値: +50ポイント（完全一致）〜+30ポイント（30%差）
-- 新キャラ含有の一致: +20ポイント
+- 回転回数ボーナス: +30ポイント（10000000回以上）、+20ポイント（100000回以上）、+10ポイント（80000回以上）
 
 ## 無料ガチャフィルター
 - free: TotalGemValue = 0 AND PointValue = 0
@@ -664,26 +664,27 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 - GachaEndAt (date): ガチャ終了日
 - PlayLimit (int): ガチャを回す回数制限（0は制限なし）
 - PickUpFlag (int): ピックアップフラグ（1: ピックアップあり, 0: ピックアップなし, -1: ピックアップ未定）
-- GachaRenzokuCount (int): ガチャ連続数（1: 連続なしの単発ガチャ, 連続アリの場合は、連続数が格納されている ）
+- GachaRenzokuCount (int): ガチャ連続数（1: 連続なしの単発ガチャ, 連続アリの場合は、連続数が格納されている）
 
 ### ジェム・プレイ回数テーブル: `{GCPConfig.BIGQUERY_TABLE_GEM_PLAY_COUNT}` (t2)
 - mGachaCategoryId (int): ガチャID（t1とt2の結合キー）
 - GemFlag (int): ジェムフラグ（1: ジェムあり, 0: ジェム以外の素材）
-- PointName (str): ガチャを回す際に使われるゲーム内通貨の名前（ジェムはゲーム内通貨のうちの一つ）
-- PointValue (int): ガチャを回す際に使われるゲーム内通貨の値段
-- PaidPlayCount (float): ガチャをジェムを消費して回した回数
-- NonPaidPlayCount (float): ガチャをジェムを消費しないで（＝非課金で）回した回数（PaidPlayCountとNonPaidPlayCountの合計がガチャを回した回数）
-- TotalGemValue (int): 一日でガチャを回すのに消費されたジェムの平均
-- TotalPlayHigh (float): ジェムを消費してガチャを回された回数のうち、課金high層（上位10%以上）の割合
-- TotalPlayMiddle (float): ジェムを消費してガチャを回された回数のうち、課金middle層（上位10未満20%以上）の割合
-- TotalPlayLow (float): ジェムを消費してガチャを回された回数のうち、課金low層（上位60%未満）の割合
-- TotalPlayZero (float): ジェムを消費してガチャを回された回数のうち、課金額が0のユーザー層の割合
-- GachaRenzokuCount (int): ガチャ連続数（1: 連続なしの単発ガチャ, 連続アリの場合は、連続数が格納されている ）
+- PointName (str): その他消費素材（ジェム以外のゲーム内通貨の名前）
+- PointValue (int): 消費ポイント数（ジェム以外のゲーム内通貨の値段）
+- PaidPlayCount (float): 1日の平均回転数（課金者）
+- NonPaidPlayCount (float): 1日の平均回転数（無課金者）
+- GemValue (int): 消費ジェム数
+- TotalGemValue (int): 総消費ジェム数
+- TotalPlayHigh (float): 課金者層割合（上位10%以上）
+- TotalPlayMiddle (float): 中課金者層割合（上位10%未満20%以上）
+- TotalPlayLow (float): 低課金者層割合（上位60%未満）
+- TotalPlayZero (float): 無課金者層割合（課金額0）
+- GachaRenzokuCount (int): ガチャ連続数（1: 連続なしの単発ガチャ, 連続アリの場合は、連続数が格納されている）
 
 ### グループ・排出率テーブル: `{GCPConfig.BIGQUERY_TABLE_GROUP_RATE}` (t3)
 - mGachaCategoryId (int): ガチャID（t1とt3の結合キー）
 - GroupedGroupName (str): 表記がばらついているGroupNameを、枠の特性に基づいて15種類にグルーピングされたグループの名前
-- GroupName (str): ユーザーに表示される通常枠、特別枠等の名前
+- GroupName (str): ユーザーに表示される通常枠、特別枠等の名前（実際の表示用）
 - FrameId (int): フレームID
 - FrameRate (int): フレームの総合排出率
 - FrameCount (int): フレームに入っているアイテム・キャラの数
@@ -706,7 +707,14 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 ## カラム参照ルール
 - PlayLimit, PickUpFlag, GachaStartAt → t1テーブル
 - PointValue, TotalGemValue, PaidPlayCount, NonPaidPlayCount → t2テーブル
-- FrameRate, FrameCount → t3テーブル
+- FrameRate, FrameCount, GroupName → t3テーブル（集約して使用）
+
+## 重要: 「枠名」選択時の処理
+**ユーザーが「枠名」を選択した場合:**
+- クエリ内では`GroupedGroupName`を参照してデータを取得
+- 出力では`GroupName`を表示（より分かりやすい枠名）
+- これにより、標準化された枠分類で検索しつつ、ユーザーには分かりやすい枠名を表示
+- **クエリ例**: `STRING_AGG(t3.GroupedGroupName, ', ') as all_grouped_frames, STRING_AGG(t3.GroupName, ', ') as all_frames`
 
 ## 重要: カラム名の注意点
 - 結合キー: `mGachaCategoryId` (大文字のI、小文字のdではない)
@@ -714,7 +722,19 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 
 ```
 
-## 重要: 相関サブクエリの制約
+## 重要: フレーム情報の集約（最重要）
+**t3テーブル（グループ・排出率）は連続ガチャでフレームごとにレコードが分かれているため、以下の集約処理が必要です：**
+
+### 集約処理の方法
+1. **GROUP BY**: `mGachaCategoryId`でグループ化
+2. **フレーム情報の集約**:
+   - `STRING_AGG(t3.GroupName, ', ')` - フレーム名をカンマ区切りで結合
+   - `ARRAY_AGG(t3.FrameRate)` - フレーム排出率を配列で集約
+   - `AVG(t3.FrameRate)` - 平均排出率
+   - `SUM(t3.FrameCount)` - 総フレーム数
+3. **回転回数での並び替え**: `(PaidPlayCount + NonPaidPlayCount) DESC`で上位のガチャを優先（固定閾値：10000000回以上、100000回以上、80000回以上）
+
+### 相関サブクエリの制約
 **BigQueryでは相関サブクエリが使用できません。以下の方法を使用してください：**
 1. **CASE文**: 直接的な条件判定
 2. **LEFT JOIN + UNNEST**: 配列を展開してJOIN
@@ -722,31 +742,49 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 
 ## 要求事項
 1. similarity_scoreカラムを追加して類似度を数値で表示
-2. similarity_score DESC, t1.GachaStartAt DESC の順でソート
-3. 最大{max_reference_count}件取得
-4. 選択カラム: {selected_columns}
-5. テーブルエイリアスを正しく使用すること
+2. **回転回数（PaidPlayCount + NonPaidPlayCount）で上位のガチャを優先**して類似度スコアを計算
+3. similarity_score DESC, (t2.PaidPlayCount + t2.NonPaidPlayCount) DESC, t1.GachaStartAt DESC の順でソート
+4. 最大{max_reference_count}件取得
+5. 選択カラム: {selected_columns}
+6. テーブルエイリアスを正しく使用すること
+7. **t3テーブルのフレーム情報は必ず集約して1レコードにまとめること**
 
 ## クエリ構造の制約（重要）
-**以下の構造を使用してください：**
+**以下の構造を使用してください（フレーム情報の集約と回転回数での並び替えを含む）：**
 ```sql
--- 正しい構造例
+-- 正しい構造例（フレーム情報集約版）
 SELECT 
     t1.GachaName,
     t1.GachaStartAt,
-    -- その他のカラム
+    t1.PlayLimit,
+    t1.PickUpFlag,
+    t2.TotalGemValue,
+    t2.PaidPlayCount,
+    t2.NonPaidPlayCount,
+    (t2.PaidPlayCount + t2.NonPaidPlayCount) as total_play_count,
+    STRING_AGG(t3.GroupedGroupName, ', ') as all_grouped_frames,
+    STRING_AGG(t3.GroupName, ', ') as all_frames,
+    ARRAY_AGG(t3.FrameRate) as frame_rates,
+    AVG(t3.FrameRate) as avg_frame_rate,
+    SUM(t3.FrameCount) as total_frame_count,
     CASE 
-        WHEN ABS(t2.TotalGemValue - {form_data['gem_consumption']}) / {form_data['gem_consumption']} <= 0.3
-        THEN 50 - ABS(t2.TotalGemValue - {form_data['gem_consumption']}) / {form_data['gem_consumption']} * 30
+        WHEN t1.PickUpFlag = {form_data['pickup_gacha']} THEN 100
         ELSE 0 
     END +
     CASE 
-        WHEN t1.PickUpFlag = {form_data['pickup_gacha']} THEN 30
+        WHEN ABS(t1.PlayLimit - {form_data['play_limit']}) / GREATEST({form_data['play_limit']}, 1) <= 0.3
+        THEN 70 - ABS(t1.PlayLimit - {form_data['play_limit']}) / GREATEST({form_data['play_limit']}, 1) * 20
         ELSE 0 
     END +
     CASE 
-        WHEN ABS(t1.PlayLimit - {form_data['play_limit']}) / GREATEST({form_data['play_limit']}, 1) <= 0.5
-        THEN 20 - ABS(t1.PlayLimit - {form_data['play_limit']}) / GREATEST({form_data['play_limit']}, 1) * 20
+        WHEN ABS(t2.TotalGemValue - {form_data['gem_consumption']}) / GREATEST({form_data['gem_consumption']}, 1) <= 0.3
+        THEN 50 - ABS(t2.TotalGemValue - {form_data['gem_consumption']}) / GREATEST({form_data['gem_consumption']}, 1) * 20
+        ELSE 0 
+    END +
+    CASE 
+        WHEN (t2.PaidPlayCount + t2.NonPaidPlayCount) >= 1000 THEN 30
+        WHEN (t2.PaidPlayCount + t2.NonPaidPlayCount) >= 500 THEN 20
+        WHEN (t2.PaidPlayCount + t2.NonPaidPlayCount) >= 100 THEN 10
         ELSE 0 
     END AS similarity_score
 FROM `{GCPConfig.BIGQUERY_TABLE_BASIC_INFO}` AS t1
@@ -760,18 +798,25 @@ WHERE
         WHEN '{form_data['free_gacha']}' = 'paid' THEN (t2.TotalGemValue > 0 OR t2.PointValue > 0)
         ELSE TRUE
     END
-ORDER BY similarity_score DESC, t1.GachaStartAt DESC
+GROUP BY 
+    t1.mGachaCategoryId, t1.GachaName, t1.GachaStartAt, t1.PlayLimit, t1.PickUpFlag,
+    t2.TotalGemValue, t2.PaidPlayCount, t2.NonPaidPlayCount
+ORDER BY 
+    similarity_score DESC, 
+    (t2.PaidPlayCount + t2.NonPaidPlayCount) DESC, 
+    t1.GachaStartAt DESC
 LIMIT {form_data['reference_count']}
 ```
 
 ## BigQuery関数制約（重要）
 **使用可能な関数のみを使用してください：**
 - **論理演算**: `AND`, `OR`, `NOT` (演算子)
-- **集計関数**: `MAX`, `MIN`, `SUM`, `AVG`, `COUNT`
+- **集計関数**: `MAX`, `MIN`, `SUM`, `AVG`, `COUNT`, `STRING_AGG`, `ARRAY_AGG`
 - **条件分岐**: `CASE WHEN ... THEN ... ELSE ... END`
 - **配列関数**: `ARRAY_LENGTH`, `UNNEST`, `OFFSET`
 - **文字列関数**: `LIKE`, `CONCAT`, `SUBSTR`
 - **数値関数**: `ABS`, `ROUND`, `CAST`
+- **集約関数**: `GROUP BY`を使用した集約処理
 
 **使用不可の関数:**
 - `BOOL_OR` ❌ (存在しない)
@@ -784,6 +829,8 @@ LIMIT {form_data['reference_count']}
 - テーブル名は必ず完全修飾名（`rudel-da-training.kensyu_dm.テーブル名`）を使用
 - 短縮名（`テーブル名`のみ）は使用しない
 - プロジェクトID、データセットID、テーブルIDを全て含める
+- **t3テーブルのフレーム情報は必ずGROUP BYで集約して1レコードにまとめること**
+- **回転回数（PaidPlayCount + NonPaidPlayCount）を考慮した類似度計算と並び替えを行うこと**
         """
         
         logger.info("Geminiにクエリ生成を依頼中...")
