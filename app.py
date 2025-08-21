@@ -720,6 +720,15 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 - これにより、標準化された枠分類で検索しつつ、ユーザーには分かりやすい枠名を表示
 - **クエリ例**: `STRING_AGG(t3.GroupedGroupName, ', ') as all_grouped_frames, STRING_AGG(t3.GroupName, ', ') as all_frames`
 
+## 重要: フレーム情報の型変換
+**フレーム情報を集約する際は、必ず文字列型に変換してください:**
+- `FrameId` (INT64) → `CAST(t3.FrameId AS STRING)`
+- `FrameRate` (INT64) → `CAST(t3.FrameRate AS STRING)`
+- `FrameCount` (INT64) → `CAST(t3.FrameCount AS STRING)`
+- `FramePickUpLimit` (INT64) → `CAST(t3.FramePickUpLimit AS STRING)`
+
+**理由**: `STRING_AGG`関数は文字列型の引数のみを受け付けます
+
 ## 重要: カラム名の注意点
 - 結合キー: `mGachaCategoryId` (大文字のI、小文字のdではない)
 - ジェム消費数: `GemFlag = 1`の時の`PointValue` (t2テーブル)
@@ -773,7 +782,7 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 14. TotalPlayMiddle
 15. TotalPlayLow
 16. TotalPlayZero
-17. STRING_AGG(t3.FrameId, ', ') AS FrameId
+17. STRING_AGG(CAST(t3.FrameId AS STRING), ', ') AS FrameId
 18. STRING_AGG(CAST(t3.FrameRate AS STRING), ', ') AS FrameRate
 19. STRING_AGG(CAST(t3.FrameCount AS STRING), ', ') AS FrameCount
 20. STRING_AGG(CAST(t3.FramePickUpLimit AS STRING), ', ') AS FramePickUpLimit
@@ -799,7 +808,7 @@ SELECT
     t2.TotalPlayMiddle,
     t2.TotalPlayLow,
     t2.TotalPlayZero,
-    STRING_AGG(t3.FrameId, ', ') AS FrameId,
+    STRING_AGG(CAST(t3.FrameId AS STRING), ', ') AS FrameId,
     STRING_AGG(CAST(t3.FrameRate AS STRING), ', ') AS FrameRate,
     STRING_AGG(CAST(t3.FrameCount AS STRING), ', ') AS FrameCount,
     STRING_AGG(CAST(t3.FramePickUpLimit AS STRING), ', ') AS FramePickUpLimit,
