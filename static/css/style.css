@@ -846,6 +846,56 @@ body {
     line-height: 1.6;
 }
 
+/* 詳細分析内容 */
+.analysis-content {
+    margin-top: 1rem;
+    padding: 1rem;
+    background: var(--light-bg);
+    border-radius: 8px;
+    border-left: 4px solid var(--secondary-color);
+}
+
+.analysis-content p {
+    margin: 0;
+    color: var(--text-dark);
+    font-size: 0.9rem;
+    line-height: 1.6;
+    text-align: justify;
+}
+
+/* Gemini分析結果 */
+.gemini-analysis-result {
+    background: var(--white);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    padding: 1.5rem;
+}
+
+.analysis-header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.gemini-icon {
+    font-size: 1.5rem;
+    margin-right: 1rem;
+}
+
+.analysis-title h4 {
+    margin: 0;
+    color: var(--text-dark);
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.analysis-text {
+    color: var(--text-dark);
+    font-size: 0.9rem;
+    line-height: 1.6;
+    text-align: justify;
+}
+
 /* エラー状態のスタイル */
 .error-state, .no-data-state, .ai-error-state {
     display: flex;

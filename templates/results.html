@@ -656,6 +656,11 @@
                     }
                 }
                 
+                // 詳細分析セクションの表示
+                if (analysisData.analysis) {
+                    displayDetailedAnalysis(analysisData.analysis);
+                }
+                
             } catch (error) {
                 console.error('分析結果の表示でエラーが発生しました:', error);
             }
@@ -759,6 +764,97 @@
             // 分析結果データの確認
             checkAnalysisResults();
         });
+        
+        // 詳細分析セクションを表示
+        function displayDetailedAnalysis(analysis) {
+            try {
+                // 分析テキストから詳細分析セクションを抽出
+                const analysisText = analysis.toString();
+                
+                // 各セクションの内容を抽出
+                const sections = {
+                    '類似度分析': extractSectionContent(analysisText, '類似度分析', 'パフォーマンス予測'),
+                    'パフォーマンス予測': extractSectionContent(analysisText, 'パフォーマンス予測', 'リスク要因'),
+                    'リスク要因': extractSectionContent(analysisText, 'リスク要因', '推奨事項'),
+                    '推奨事項': extractSectionContent(analysisText, '推奨事項', '')
+                };
+                
+                // 各セクションに内容を表示
+                Object.keys(sections).forEach(sectionName => {
+                    const content = sections[sectionName];
+                    if (content) {
+                        updateAnalysisCard(sectionName, content);
+                    }
+                });
+                
+            } catch (error) {
+                console.error('詳細分析の表示でエラーが発生しました:', error);
+            }
+        }
+        
+        // セクション内容を抽出
+        function extractSectionContent(text, startMarker, endMarker) {
+            try {
+                const startIndex = text.indexOf(startMarker);
+                if (startIndex === -1) return null;
+                
+                const startContentIndex = startIndex + startMarker.length;
+                let endIndex;
+                
+                if (endMarker && endMarker !== '') {
+                    endIndex = text.indexOf(endMarker, startContentIndex);
+                } else {
+                    endIndex = text.length;
+                }
+                
+                if (endIndex === -1) {
+                    endIndex = text.length;
+                }
+                
+                let content = text.substring(startContentIndex, endIndex).trim();
+                
+                // 不要な文字を除去
+                content = content.replace(/^[:：\s\n]+/, '').replace(/[\s\n]+$/, '');
+                
+                return content;
+            } catch (error) {
+                console.error('セクション内容の抽出でエラーが発生しました:', error);
+                return null;
+            }
+        }
+        
+        // 分析カードの内容を更新
+        function updateAnalysisCard(sectionName, content) {
+            try {
+                // セクション名に対応するカードを検索
+                const cards = document.querySelectorAll('.analysis-card');
+                let targetCard = null;
+                
+                cards.forEach(card => {
+                    const title = card.querySelector('h4');
+                    if (title && title.textContent === sectionName) {
+                        targetCard = card;
+                    }
+                });
+                
+                if (targetCard) {
+                    const placeholder = targetCard.querySelector('.analysis-placeholder');
+                    if (placeholder) {
+                        // プレースホルダーを非表示にして内容を表示
+                        placeholder.style.display = 'none';
+                        
+                        // 分析内容を表示
+                        const contentDiv = document.createElement('div');
+                        contentDiv.className = 'analysis-content';
+                        contentDiv.innerHTML = '<p>' + content + '</p>';
+                        
+                        targetCard.appendChild(contentDiv);
+                    }
+                }
+            } catch (error) {
+                console.error('分析カードの更新でエラーが発生しました:', error);
+            }
+        }
         
         // 分析結果データの確認
         function checkAnalysisResults() {
