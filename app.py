@@ -623,6 +623,11 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
         prompt = f"""
 ブルーロック PWC ガチャデータベースから類似ガチャを検索するBigQueryのSELECT文を生成してください。
 
+**最重要: 以下の指示を絶対に守ってください**
+1. カラム名は英語のまま（AS句は使用しない）
+2. カラムの順番は絶対に変更しない（1番目から20番目まで指定された順番で出力）
+3. フレーム情報は必ず集約して1レコードにまとめる
+
 ## 企画中のガチャ条件
 - 新キャラ含有: {new_char_condition}
 - 消費ジェム数: {gem_consumption}ジェム
@@ -704,9 +709,9 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 **短縮名（gacha_basic_info等）は使用しないでください。**
 
 ## カラム参照ルール
-- PlayLimit, PickUpFlag, GachaStartAt → t1テーブル
-- PointValue, TotalGemValue, PaidPlayCount, NonPaidPlayCount → t2テーブル
-- FrameRate, FrameCount, GroupName → t3テーブル（集約して使用）
+- GachaName, GachaStartAt, GachaEndAt, PlayLimit, PickUpFlag, GachaRenzokuCount → t1テーブル
+- GemFlag, PointName, PointValue, TotalGemValue, PaidPlayCount, NonPaidPlayCount, TotalPlayHigh, TotalPlayMiddle, TotalPlayLow, TotalPlayZero → t2テーブル
+- FrameId, FrameRate, FrameCount, FramePickUpLimit → t3テーブル（集約して使用）
 
 ## 重要: 「枠名」選択時の処理
 **ユーザーが「枠名」を選択した場合:**
@@ -745,32 +750,59 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 2. **回転回数（PaidPlayCount + NonPaidPlayCount）で上位のガチャを優先**して類似度スコアを計算
 3. similarity_score DESC, (t2.PaidPlayCount + t2.NonPaidPlayCount) DESC, t1.GachaStartAt DESC の順でソート
 4. 最大{max_reference_count}件取得
-5. 選択カラム: {selected_columns}
+5. **指定された順番とカラム名で出力すること**（以下の順番で固定）
 6. テーブルエイリアスを正しく使用すること
 7. **t3テーブルのフレーム情報は必ず集約して1レコードにまとめること**
+
+### 出力カラムの順番と名前（固定・絶対に守ること）
+**以下の順番とカラム名でSELECT文を作成してください。順番を変更してはいけません。**
+
+1. GachaName
+2. GachaStartAt
+3. GachaEndAt
+4. PlayLimit
+5. PickUpFlag
+6. GachaRenzokuCount
+7. GemFlag
+8. PointName
+9. PointValue
+10. PaidPlayCount
+11. NonPaidPlayCount
+12. TotalGemValue
+13. TotalPlayHigh
+14. TotalPlayMiddle
+15. TotalPlayLow
+16. TotalPlayZero
+17. STRING_AGG(t3.FrameId, ', ') AS FrameId
+18. STRING_AGG(CAST(t3.FrameRate AS STRING), ', ') AS FrameRate
+19. STRING_AGG(CAST(t3.FrameCount AS STRING), ', ') AS FrameCount
+20. STRING_AGG(CAST(t3.FramePickUpLimit AS STRING), ', ') AS FramePickUpLimit
 
 ## クエリ構造の制約（重要）
 **以下の構造を使用してください（フレーム情報の集約と回転回数での並び替えを含む）：**
 ```sql
--- 正しい構造例（フレーム情報集約版）
+-- 正しい構造例（フレーム情報集約版・指定順番・英語カラム名）
 SELECT 
     t1.GachaName,
     t1.GachaStartAt,
+    t1.GachaEndAt,
     t1.PlayLimit,
     t1.PickUpFlag,
-    CASE 
-        WHEN t2.GemFlag = 1 THEN t2.PointValue 
-        ELSE 0 
-    END as gem_consumption,
-    t2.TotalGemValue,
+    t1.GachaRenzokuCount,
+    t2.GemFlag,
+    t2.PointName,
+    t2.PointValue,
     t2.PaidPlayCount,
     t2.NonPaidPlayCount,
-    (t2.PaidPlayCount + t2.NonPaidPlayCount) as total_play_count,
-    STRING_AGG(t3.GroupedGroupName, ', ') as all_grouped_frames,
-    STRING_AGG(t3.GroupName, ', ') as all_frames,
-    ARRAY_AGG(t3.FrameRate) as frame_rates,
-    AVG(t3.FrameRate) as avg_frame_rate,
-    SUM(t3.FrameCount) as total_frame_count,
+    t2.TotalGemValue,
+    t2.TotalPlayHigh,
+    t2.TotalPlayMiddle,
+    t2.TotalPlayLow,
+    t2.TotalPlayZero,
+    STRING_AGG(t3.FrameId, ', ') AS FrameId,
+    STRING_AGG(CAST(t3.FrameRate AS STRING), ', ') AS FrameRate,
+    STRING_AGG(CAST(t3.FrameCount AS STRING), ', ') AS FrameCount,
+    STRING_AGG(CAST(t3.FramePickUpLimit AS STRING), ', ') AS FramePickUpLimit,
     CASE 
         WHEN t1.PickUpFlag = {form_data['pickup_gacha']} THEN 100
         ELSE 0 
@@ -803,8 +835,9 @@ WHERE
         ELSE TRUE
     END
 GROUP BY 
-    t1.mGachaCategoryId, t1.GachaName, t1.GachaStartAt, t1.PlayLimit, t1.PickUpFlag,
-    t2.TotalGemValue, t2.PaidPlayCount, t2.NonPaidPlayCount
+    t1.mGachaCategoryId, t1.GachaName, t1.GachaStartAt, t1.GachaEndAt, t1.PlayLimit, t1.PickUpFlag, t1.GachaRenzokuCount,
+    t2.GemFlag, t2.PointName, t2.PointValue, t2.TotalGemValue, t2.PaidPlayCount, t2.NonPaidPlayCount,
+    t2.TotalPlayHigh, t2.TotalPlayMiddle, t2.TotalPlayLow, t2.TotalPlayZero
 ORDER BY 
     similarity_score DESC, 
     (t2.PaidPlayCount + t2.NonPaidPlayCount) DESC, 
@@ -835,6 +868,8 @@ LIMIT {form_data['reference_count']}
 - プロジェクトID、データセットID、テーブルIDを全て含める
 - **t3テーブルのフレーム情報は必ずGROUP BYで集約して1レコードにまとめること**
 - **回転回数（PaidPlayCount + NonPaidPlayCount）を考慮した類似度計算と並び替えを行うこと**
+- **カラム名は英語のまま（AS句は使用しない）**
+- **カラムの順番は絶対に変更しないこと（1番目から20番目まで指定された順番で出力）**
         """
         
         logger.info("Geminiにクエリ生成を依頼中...")

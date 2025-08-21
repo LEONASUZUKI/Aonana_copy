@@ -254,6 +254,35 @@
 
     <!-- JavaScript -->
     <script>
+        // カラム名を日本語に変換する関数
+        function getJapaneseColumnName(columnName) {
+            const columnNameMap = {
+                'GachaName': 'ガチャ名',
+                'GachaStartAt': '開始日',
+                'GachaEndAt': '終了日',
+                'PlayLimit': '回数制限',
+                'PickUpFlag': 'ピックアップフラグ',
+                'GachaRenzokuCount': 'ガチャの連続数',
+                'GemFlag': 'ジェムフラグ',
+                'PointName': '消費素材名',
+                'PointValue': '消費ジェム・ポイント数',
+                'PaidPlayCount': '1日の平均回転数（課金者）',
+                'NonPaidPlayCount': '1日の平均回転数（無課金者）',
+                'TotalGemValue': '日平均ジェム売上数',
+                'TotalPlayHigh': '課金者層割合',
+                'TotalPlayMiddle': '中課金者層割合',
+                'TotalPlayLow': '低課金者層割合',
+                'TotalPlayZero': '無課金者層割合',
+                'FrameId': 'フレーム名',
+                'FrameRate': 'フレーム総合排出率',
+                'FrameCount': 'フレーム内アイテム・キャラ数',
+                'FramePickUpLimit': 'ピックアップ選択上限数',
+                'similarity_score': '類似度スコア'
+            };
+            
+            return columnNameMap[columnName] || columnName;
+        }
+
         // ハンバーガーメニューの制御
         function toggleMenu() {
             const dropdown = document.getElementById('menuDropdown');
@@ -747,7 +776,9 @@
                     // ヘッダー行を作成（最初のデータからカラム名を取得）
                     const columns = Object.keys(data[0]);
                     columns.forEach(column => {
-                        tableHTML += `<th>${column}</th>`;
+                        // カラム名を日本語に変換
+                        const japaneseColumnName = getJapaneseColumnName(column);
+                        tableHTML += `<th>${japaneseColumnName}</th>`;
                     });
                     tableHTML += '</tr></thead><tbody>';
                     
