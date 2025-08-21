@@ -647,8 +647,8 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 - 回転回数ボーナス: +30ポイント（10000000回以上）、+20ポイント（100000回以上）、+10ポイント（80000回以上）
 
 ## 無料ガチャフィルター
-- free: TotalGemValue = 0 AND PointValue = 0
-- paid: TotalGemValue > 0 OR PointValue > 0
+- free: (GemFlag=1の時のPointValue) = 0 AND PointValue = 0
+- paid: (GemFlag=1の時のPointValue) > 0 OR PointValue > 0
 - undecided: 制限なし
 
 ## 用語集(重要)
@@ -673,8 +673,7 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 - PointValue (int): 消費ポイント数（ジェム以外のゲーム内通貨の値段）
 - PaidPlayCount (float): 1日の平均回転数（課金者）
 - NonPaidPlayCount (float): 1日の平均回転数（無課金者）
-- GemValue (int): 消費ジェム数
-- TotalGemValue (int): 総消費ジェム数
+- TotalGemValue (int): 日平均ジェム売上数（GemFlag=1の時にPointValueから取得）
 - TotalPlayHigh (float): 課金者層割合（上位10%以上）
 - TotalPlayMiddle (float): 中課金者層割合（上位10%未満20%以上）
 - TotalPlayLow (float): 低課金者層割合（上位60%未満）
@@ -718,7 +717,8 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 
 ## 重要: カラム名の注意点
 - 結合キー: `mGachaCategoryId` (大文字のI、小文字のdではない)
-- ジェム消費数: `TotalGemValue` (t2テーブル)
+- ジェム消費数: `GemFlag = 1`の時の`PointValue` (t2テーブル)
+- **注意**: `GemValue`カラムは存在しないため、`GemFlag`と`PointValue`の組み合わせでジェム消費数を判定
 
 ```
 
@@ -758,6 +758,10 @@ SELECT
     t1.GachaStartAt,
     t1.PlayLimit,
     t1.PickUpFlag,
+    CASE 
+        WHEN t2.GemFlag = 1 THEN t2.PointValue 
+        ELSE 0 
+    END as gem_consumption,
     t2.TotalGemValue,
     t2.PaidPlayCount,
     t2.NonPaidPlayCount,
@@ -777,8 +781,8 @@ SELECT
         ELSE 0 
     END +
     CASE 
-        WHEN ABS(t2.TotalGemValue - {form_data['gem_consumption']}) / GREATEST({form_data['gem_consumption']}, 1) <= 0.3
-        THEN 50 - ABS(t2.TotalGemValue - {form_data['gem_consumption']}) / GREATEST({form_data['gem_consumption']}, 1) * 20
+        WHEN ABS(CASE WHEN t2.GemFlag = 1 THEN t2.PointValue ELSE 0 END - {form_data['gem_consumption']}) / GREATEST({form_data['gem_consumption']}, 1) <= 0.3
+        THEN 50 - ABS(CASE WHEN t2.GemFlag = 1 THEN t2.PointValue ELSE 0 END - {form_data['gem_consumption']}) / GREATEST({form_data['gem_consumption']}, 1) * 20
         ELSE 0 
     END +
     CASE 
@@ -794,8 +798,8 @@ INNER JOIN `{GCPConfig.BIGQUERY_TABLE_GROUP_RATE}` AS t3
     ON t1.mGachaCategoryId = t3.mGachaCategoryId
 WHERE 
     CASE 
-        WHEN '{form_data['free_gacha']}' = 'free' THEN (t2.TotalGemValue = 0 AND t2.PointValue = 0)
-        WHEN '{form_data['free_gacha']}' = 'paid' THEN (t2.TotalGemValue > 0 OR t2.PointValue > 0)
+        WHEN '{form_data['free_gacha']}' = 'free' THEN (CASE WHEN t2.GemFlag = 1 THEN t2.PointValue ELSE 0 END = 0 AND t2.PointValue = 0)
+        WHEN '{form_data['free_gacha']}' = 'paid' THEN (CASE WHEN t2.GemFlag = 1 THEN t2.PointValue ELSE 0 END > 0 OR t2.PointValue > 0)
         ELSE TRUE
     END
 GROUP BY 
