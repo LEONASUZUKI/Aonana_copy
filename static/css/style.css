@@ -863,6 +863,66 @@ body {
     text-align: justify;
 }
 
+/* データテーブルの横スクロール対応 */
+.data-table {
+    width: 100%;
+    overflow-x: auto;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.gacha-table {
+    width: 100%;
+    min-width: 800px; /* 最小幅を設定 */
+    border-collapse: collapse;
+    background: white;
+}
+
+.gacha-table th,
+.gacha-table td {
+    padding: 12px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--border-color);
+    white-space: nowrap; /* テキストの折り返しを防ぐ */
+}
+
+.gacha-table th {
+    background: var(--light-bg);
+    font-weight: 600;
+    color: var(--text-dark);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+.gacha-table td {
+    color: var(--text-dark);
+    font-size: 0.9rem;
+}
+
+.gacha-table tbody tr:hover {
+    background: var(--light-bg);
+}
+
+/* スクロールバーのスタイリング */
+.data-table::-webkit-scrollbar {
+    height: 8px;
+}
+
+.data-table::-webkit-scrollbar-track {
+    background: var(--light-bg);
+    border-radius: 4px;
+}
+
+.data-table::-webkit-scrollbar-thumb {
+    background: var(--secondary-color);
+    border-radius: 4px;
+}
+
+.data-table::-webkit-scrollbar-thumb:hover {
+    background: #A5B247;
+}
+
 /* Gemini分析結果 */
 .gemini-analysis-result {
     background: var(--white);

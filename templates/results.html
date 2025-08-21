@@ -122,7 +122,7 @@
                             <span class="results-count">取得件数: <strong class="placeholder-value">-</strong>件</span>
                         </div>
                         <div class="table-actions">
-                            <button class="control-btn">CSVダウンロード</button>
+                            <button class="control-btn" onclick="downloadCSV()" id="csvDownloadBtn" style="display: none;">CSVダウンロード</button>
                             <button class="control-btn">表示設定</button>
                         </div>
                     </div>
@@ -782,6 +782,12 @@
                     
                     // テーブルを挿入
                     tablePlaceholder.insertAdjacentHTML('afterend', tableHTML);
+                    
+                    // CSVダウンロードボタンを表示
+                    const csvDownloadBtn = document.getElementById('csvDownloadBtn');
+                    if (csvDownloadBtn) {
+                        csvDownloadBtn.style.display = 'inline-block';
+                    }
                 }
             } catch (error) {
                 console.error('類似ガチャデータの表示でエラーが発生しました:', error);
@@ -947,6 +953,67 @@
                 }
             } catch (error) {
                 console.error('分析カードの更新でエラーが発生しました:', error);
+            }
+        }
+        
+        // CSVダウンロード機能
+        function downloadCSV() {
+            try {
+                // テーブルからデータを取得
+                const table = document.querySelector('.gacha-table');
+                if (!table) {
+                    console.error('テーブルが見つかりません');
+                    return;
+                }
+                
+                // ヘッダー行を取得
+                const headers = [];
+                const headerRow = table.querySelector('thead tr');
+                if (headerRow) {
+                    headerRow.querySelectorAll('th').forEach(th => {
+                        headers.push(th.textContent.trim());
+                    });
+                }
+                
+                // データ行を取得
+                const rows = [];
+                const dataRows = table.querySelectorAll('tbody tr');
+                dataRows.forEach(row => {
+                    const rowData = [];
+                    row.querySelectorAll('td').forEach(td => {
+                        rowData.push(td.textContent.trim());
+                    });
+                    rows.push(rowData);
+                });
+                
+                // CSVデータを構築
+                let csvContent = headers.join(',') + '\n';
+                rows.forEach(row => {
+                    csvContent += row.join(',') + '\n';
+                });
+                
+                // ファイル名を生成
+                const now = new Date();
+                const fileName = `gacha_analysis_${now.getFullYear()}${(now.getMonth()+1).toString().padStart(2,'0')}${now.getDate().toString().padStart(2,'0')}_${now.getHours().toString().padStart(2,'0')}${now.getMinutes().toString().padStart(2,'0')}.csv`;
+                
+                // ダウンロード処理
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const link = document.createElement('a');
+                if (link.download !== undefined) {
+                    const url = URL.createObjectURL(blob);
+                    link.setAttribute('href', url);
+                    link.setAttribute('download', fileName);
+                    link.style.visibility = 'hidden';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                }
+                
+                console.log('CSVダウンロードが完了しました');
+                
+            } catch (error) {
+                console.error('CSVダウンロードでエラーが発生しました:', error);
+                alert('CSVダウンロードに失敗しました');
             }
         }
         
