@@ -403,7 +403,7 @@ def add_sample_reports():
                     'ticket_consumption': '0',
                     'play_limit': '0',
                     'reference_count': '10',
-                    'columns': ['GachaName', 'FrameJasonPrize', 'NonPaidPlayCount']
+                    'columns': ['GachaName', 'NonPaidPlayCount']
                 },
                 'error_info': {'hasError': False}
             }
@@ -631,71 +631,69 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 - 無料ガチャ有無: {free_gacha_condition}
 
 ## 重み付け（重要度順）
-1. **優先度1（最重要）**: 新キャラ含有の一致 - FrameJasonPrizeカラムの配列内で新キャラ情報を判定
-2. **優先度2**: ジェム数の近似値 - TotalGemValueカラムで±30%の範囲で類似度計算
-3. **優先度3**: ピックアップフラグの一致 - PickUpFlagカラムで判定
-4. **優先度4**: 回数制限の近似値 - PlayLimitカラムで±50%の範囲で類似度計算
+1. **優先度1（最重要）**: ピックアップフラグの一致 - PickUpFlagカラムで判定
+2. **優先度2**: 回数制限の近似値 - PlayLimitカラムで±30%の範囲で類似度計算
+3. **優先度3**: ジェム数の近似値 - TotalGemValueカラムで±30%の範囲で類似度計算
+4. **優先度4**: 新キャラ含有の一致 - 
 
-## 新キャラ判定の方法（重要）
-FrameJasonPrizeは ARRAY<STRUCT<name STRING, mCharaId STRING>> 型です。
-新キャラの判定は以下の方法で行ってください：
-
-1. **配列内の各要素をチェック**: `ARRAY_LENGTH(FrameJasonPrize) > 0`
-2. **新キャラフラグの確認**: 配列内の構造体に新キャラを示すフラグがあるかチェック
-3. **代替方法**: キャラ名に"新"や"new"などの文字が含まれているかチェック
-4. **JSON関数は使用不可**: `JSON_EXTRACT_SCALAR`は使用しないでください
+## 新キャラ判定の方法
+新キャラ判定フラグは制作中です。
+現状では、ユーザーの新キャラ有無のインプット情報は無視をしてください。
 
 ## 類似度スコア計算ルール
-- 新キャラ含有一致: +100ポイント
-- ジェム数近似度: +50ポイント（完全一致）〜+20ポイント（30%差）
-- ピックアップフラグ一致: +30ポイント
-- 回数制限近似度: +20ポイント（完全一致）〜+5ポイント（50%差）
+- ピックアップフラグの一致: +100ポイント
+- 回数制限の近似値: +70ポイント（完全一致）〜+50ポイント（30%差）
+- ジェム数の近似値: +50ポイント（完全一致）〜+30ポイント（30%差）
+- 新キャラ含有の一致: +20ポイント
 
 ## 無料ガチャフィルター
 - free: TotalGemValue = 0 AND PointValue = 0
 - paid: TotalGemValue > 0 OR PointValue > 0
 - undecided: 制限なし
 
+## 用語集(重要)
+- ピックアップ：ユーザーが複数のガチャアイテムの中から特定の数だけほしいアイテムを選択し、選択された対象アイテムの排出率を上昇させるガチャ
+- 枠：連続ガチャにおいて、複数、または単数の回転数をまとめて一つのグループとしたもの。複数ある回転数の特性を段階に分けて分類する上での最初の分類。
+- フレーム：連続ガチャにおける枠の次の段階の分類。一つのフレームごとにフレーム内の総合排出率、また、排出するアイテムが割り振られている。
+
 ## テーブル構造（重要）
 ### 基本情報テーブル: `{GCPConfig.BIGQUERY_TABLE_BASIC_INFO}` (t1)
-- mGachaCategoryId (int): ガチャID
+- mGachaCategoryId (int): ガチャID （t2とt3の結合キー）
 - GachaName (str): ガチャ名
-- GachaStartAt (date): 開始日
-- GachaEndAt (date): 終了日
-- PlayLimit (int): 回数制限
-- PickUpFlag (int): ピックアップフラグ
-- GachaRenzokuCount (int): 連続数
+- GachaStartAt (date): ガチャ開始日
+- GachaEndAt (date): ガチャ終了日
+- PlayLimit (int): ガチャを回す回数制限（0は制限なし）
+- PickUpFlag (int): ピックアップフラグ（1: ピックアップあり, 0: ピックアップなし, -1: ピックアップ未定）
+- GachaRenzokuCount (int): ガチャ連続数（1: 連続なしの単発ガチャ, 連続アリの場合は、連続数が格納されている ）
 
 ### ジェム・プレイ回数テーブル: `{GCPConfig.BIGQUERY_TABLE_GEM_PLAY_COUNT}` (t2)
-- mGachaCategoryId (int): ガチャID
-- GachaName (str): ガチャ名
-- GemFlag (int): ジェムフラグ
-- PointName (str): ポイント名
-- PointValue (int): ポイント値
-- PaidPlayCount (float): 課金プレイ回数
-- NonPaidPlayCount (float): 非課金プレイ回数
-- TotalGemValue (int): 総ジェム値
-- TotalPlayHigh (float): 課金high層の割合
-- TotalPlayMiddle (float): 課金middle層の割合
-- TotalPlayLow (float): 課金low層の割合
-- TotalPlayZero (float): 無課金層の割合
-- GachaRenzokuCount (int): 連続数
+- mGachaCategoryId (int): ガチャID（t1とt2の結合キー）
+- GemFlag (int): ジェムフラグ（1: ジェムあり, 0: ジェム以外の素材）
+- PointName (str): ガチャを回す際に使われるゲーム内通貨の名前（ジェムはゲーム内通貨のうちの一つ）
+- PointValue (int): ガチャを回す際に使われるゲーム内通貨の値段
+- PaidPlayCount (float): ガチャをジェムを消費して回した回数
+- NonPaidPlayCount (float): ガチャをジェムを消費しないで（＝非課金で）回した回数（PaidPlayCountとNonPaidPlayCountの合計がガチャを回した回数）
+- TotalGemValue (int): 一日でガチャを回すのに消費されたジェムの平均
+- TotalPlayHigh (float): ジェムを消費してガチャを回された回数のうち、課金high層（上位10%以上）の割合
+- TotalPlayMiddle (float): ジェムを消費してガチャを回された回数のうち、課金middle層（上位10未満20%以上）の割合
+- TotalPlayLow (float): ジェムを消費してガチャを回された回数のうち、課金low層（上位60%未満）の割合
+- TotalPlayZero (float): ジェムを消費してガチャを回された回数のうち、課金額が0のユーザー層の割合
+- GachaRenzokuCount (int): ガチャ連続数（1: 連続なしの単発ガチャ, 連続アリの場合は、連続数が格納されている ）
 
 ### グループ・排出率テーブル: `{GCPConfig.BIGQUERY_TABLE_GROUP_RATE}` (t3)
-- mGachaCategoryId (int): ガチャID
-- GroupedGroupName (str): グループ名
-- GroupName (str): 枠名
+- mGachaCategoryId (int): ガチャID（t1とt3の結合キー）
+- GroupedGroupName (str): 表記がばらついているGroupNameを、枠の特性に基づいて15種類にグルーピングされたグループの名前
+- GroupName (str): ユーザーに表示される通常枠、特別枠等の名前
 - FrameId (int): フレームID
-- FrameRate (int): 排出率
-- FrameCount (int): アイテム数
-- FrameJasonPrize (ARRAY<STRUCT<name STRING, mCharaId STRING>>): キャラ情報の配列
-- FramePickUpLimit (int): ピックアップ制限
-- GachaRenzokuCount (int): 連続数
+- FrameRate (int): フレームの総合排出率
+- FrameCount (int): フレームに入っているアイテム・キャラの数
+- FramePickUpLimit (int): ピックアップガチャにおいて、ユーザーが選択できる上限数
 
 ## テーブル結合ルール
 - t1 (基本情報) ←→ t2 (ジェム・プレイ回数): mGachaCategoryId
 - t1 (基本情報) ←→ t3 (グループ・排出率): mGachaCategoryId
 - 必ず3つのテーブルを結合すること
+- t1,t2に関しては、連続ガチャは一つのレコードとして扱われているが（例：11連ガチャの場合は、1レコード分ある）、t3のみ連続ガチャは複数のレコードとして扱われている（例：11連ガチャの場合は、フレームごとにカテゴライズされたレコードがある）
 
 ## テーブル名の指定ルール（重要）
 **必ず完全修飾名を使用してください：**
@@ -708,45 +706,12 @@ FrameJasonPrizeは ARRAY<STRUCT<name STRING, mCharaId STRING>> 型です。
 ## カラム参照ルール
 - PlayLimit, PickUpFlag, GachaStartAt → t1テーブル
 - PointValue, TotalGemValue, PaidPlayCount, NonPaidPlayCount → t2テーブル
-- FrameJasonPrize, FrameRate, FrameCount → t3テーブル
+- FrameRate, FrameCount → t3テーブル
 
 ## 重要: カラム名の注意点
 - 結合キー: `mGachaCategoryId` (大文字のI、小文字のdではない)
 - ジェム消費数: `TotalGemValue` (t2テーブル)
-- 新キャラ判定: `FrameJasonPrize` (t3テーブル)は配列型、JSON関数は使用不可
 
-## ARRAY<STRUCT>型の処理方法
-FrameJasonPrizeカラムは配列型なので、以下の関数を使用してください：
-- `ARRAY_LENGTH(FrameJasonPrize)` - 配列の長さ
-- `FrameJasonPrize[OFFSET(0)]` - 配列の最初の要素
-- `FrameJasonPrize[OFFSET(0)].name` - 最初の要素のnameフィールド
-- `FrameJasonPrize[OFFSET(0)].mCharaId` - 最初の要素のmCharaIdフィールド
-
-## 新キャラ判定の正しい実装例
-```sql
--- 正しい実装例（相関サブクエリなし）
-SELECT t1.*, t2.*, t3.*,
-CASE 
-    WHEN ARRAY_LENGTH(t3.FrameJasonPrize) > 0 
-    AND (t3.FrameJasonPrize[OFFSET(0)].name LIKE '%新%' 
-         OR t3.FrameJasonPrize[OFFSET(0)].name LIKE '%new%')
-    THEN 1 
-    ELSE 0 
-END AS has_new_char
-
--- または、UNNESTをJOINで使用
-SELECT t1.*, t2.*, t3.*, p.name,
-CASE 
-    WHEN p.name LIKE '%新%' OR p.name LIKE '%new%' 
-    THEN 1 
-    ELSE 0 
-END AS has_new_char
-FROM t1 JOIN t2 JOIN t3
-LEFT JOIN UNNEST(t3.FrameJasonPrize) AS p
-
--- 間違った実装例（使用不可）
-EXISTS(SELECT 1 FROM UNNEST(t3.FrameJasonPrize) AS p WHERE ...)  -- ❌ 相関サブクエリ
-BOOL_OR(p.name LIKE '%新%')  -- ❌ この関数は存在しない
 ```
 
 ## 重要: 相関サブクエリの制約
@@ -770,13 +735,6 @@ SELECT
     t1.GachaName,
     t1.GachaStartAt,
     -- その他のカラム
-    CASE 
-        WHEN ARRAY_LENGTH(t3.FrameJasonPrize) > 0 
-        AND (t3.FrameJasonPrize[OFFSET(0)].name LIKE '%新%' 
-             OR t3.FrameJasonPrize[OFFSET(0)].name LIKE '%new%')
-        THEN 100  -- 新キャラ含有一致
-        ELSE 0 
-    END +
     CASE 
         WHEN ABS(t2.TotalGemValue - {form_data['gem_consumption']}) / {form_data['gem_consumption']} <= 0.3
         THEN 50 - ABS(t2.TotalGemValue - {form_data['gem_consumption']}) / {form_data['gem_consumption']} * 30
@@ -1013,10 +971,10 @@ def build_analysis_prompt(form_data: Dict[str, Any], query_data: List[Dict]) -> 
     similarity_scoreが高いほど、計画中のガチャとの類似度が高いことを示します。
 
     重み付け基準:
-    1. 新キャラ含有の一致（最重要）
-    2. ジェム数の近似値
-    3. ピックアップフラグの一致
-    4. 回数制限の近似値
+    1. ピックアップフラグの一致（最重要）
+    2. 回数制限の近似値
+    3. ジェム数の近似値
+    4. 新キャラ含有の一致
 
     **データ概要（詳細は省略）:**
     - 最高類似度スコア: {max([item.get('similarity_score', 0) for item in query_data])}
