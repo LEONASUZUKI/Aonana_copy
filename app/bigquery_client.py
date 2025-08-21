@@ -91,7 +91,7 @@ class BigQueryClient:
         try:
             # 各カラムのデータ型をチェック
             for column in df.columns:
-                # ndarray型のカラムを特定
+                # データ型に基づく変換
                 if df[column].dtype == 'object':
                     # オブジェクト型のカラムでndarrayが含まれているかチェック
                     for idx, value in enumerate(df[column]):
@@ -107,12 +107,26 @@ class BigQueryClient:
                         elif hasattr(value, 'to_dict'):
                             # 辞書変換可能なオブジェクトを辞書に変換
                             df.at[idx, column] = value.to_dict()
+                        elif hasattr(value, 'timestamp'):
+                            # Timestamp型をISO形式の文字列に変換
+                            df.at[idx, column] = value.isoformat()
+                        elif hasattr(value, 'date'):
+                            # Date型をISO形式の文字列に変換
+                            df.at[idx, column] = value.isoformat()
+                
+                # データ型がdatetime64[ns]の場合（PandasのTimestamp型）
+                elif 'datetime64' in str(df[column].dtype):
+                    df[column] = df[column].dt.strftime('%Y-%m-%d %H:%M:%S')
+                
+                # データ型がtimedelta64の場合
+                elif 'timedelta64' in str(df[column].dtype):
+                    df[column] = df[column].astype(str)
             
-            logger.info("ndarray型の変換が完了しました")
+            logger.info("データ型変換が完了しました")
             return df
             
         except Exception as e:
-            logger.error(f"ndarray型の変換中にエラーが発生しました: {e}")
+            logger.error(f"データ型変換中にエラーが発生しました: {e}")
             return df
     
     def test_connection(self) -> bool:

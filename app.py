@@ -2,6 +2,7 @@ from flask import Flask, render_template, request, jsonify, redirect, url_for, s
 from flask_cors import CORS
 import json
 import logging
+import numpy as np
 from datetime import datetime
 from typing import Dict, List, Any, Optional
 
@@ -605,8 +606,19 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
         # 回数制限の取得
         play_limit = int(form_data.get('play_limit', 0))
         
-        # 選択カラムの処理
-        selected_columns = ', '.join(form_data['columns'])
+        # データ量制限のため、取得件数を制限
+        max_reference_count = min(int(form_data.get('reference_count', 5)), 10)
+        
+        # 選択カラムの処理（データ量制限のため主要なカラムのみ）
+        essential_columns = [
+            'GachaName', 'GachaStartAt', 'PickUpFlag', 'PlayLimit', 
+            'TotalGemValue', 'PaidPlayCount', 'NonPaidPlayCount',
+            'GroupedGroupName', 'FrameRate'
+        ]
+        
+        # ユーザーが選択したカラムと必須カラムを結合（重複除去）
+        all_columns = list(set(form_data['columns'] + essential_columns))
+        selected_columns = ', '.join(all_columns)
         
         prompt = f"""
 ブルーロック PWC ガチャデータベースから類似ガチャを検索するBigQueryのSELECT文を生成してください。
@@ -746,7 +758,7 @@ BOOL_OR(p.name LIKE '%新%')  -- ❌ この関数は存在しない
 ## 要求事項
 1. similarity_scoreカラムを追加して類似度を数値で表示
 2. similarity_score DESC, t1.GachaStartAt DESC の順でソート
-3. 最大{form_data['reference_count']}件取得
+3. 最大{max_reference_count}件取得
 4. 選択カラム: {selected_columns}
 5. テーブルエイリアスを正しく使用すること
 
@@ -931,8 +943,11 @@ def analyze_with_gemini(form_data: Dict[str, Any], query_data: List[Dict]) -> st
         if not gemini_client:
             return "Geminiクライアントが利用できません"
         
+        # データの事前処理（JSONシリアライゼーション可能な形式に変換）
+        processed_data = preprocess_data_for_analysis(query_data)
+        
         # 分析用プロンプトの構築
-        prompt = build_analysis_prompt(form_data, query_data)
+        prompt = build_analysis_prompt(form_data, processed_data)
         
         # Geminiで分析実行
         analysis_result = gemini_client.generate_content(prompt)
@@ -942,6 +957,43 @@ def analyze_with_gemini(form_data: Dict[str, Any], query_data: List[Dict]) -> st
     except Exception as e:
         logger.error(f"Gemini分析エラー: {e}")
         return f"AI分析中にエラーが発生しました: {str(e)}"
+
+def preprocess_data_for_analysis(data: List[Dict]) -> List[Dict]:
+    """分析用データの事前処理（JSONシリアライゼーション可能な形式に変換）"""
+    try:
+        processed_data = []
+        
+        # データ量制限のため、最大10件まで
+        max_items = min(len(data), 10)
+        limited_data = data[:max_items]
+        
+        logger.info(f"データ量制限: {len(data)}件 → {max_items}件")
+        
+        for item in limited_data:
+            processed_item = {}
+            for key, value in item.items():
+                # 各値の型をチェックして適切に変換
+                if hasattr(value, 'isoformat'):
+                    # Timestamp型やDate型の場合
+                    processed_item[key] = value.isoformat()
+                elif isinstance(value, (np.integer, np.floating)):
+                    # NumPyの数値型の場合
+                    processed_item[key] = value.item()
+                elif isinstance(value, np.ndarray):
+                    # NumPy配列の場合
+                    processed_item[key] = value.tolist()
+                else:
+                    # その他の場合はそのまま
+                    processed_item[key] = value
+            
+            processed_data.append(processed_item)
+        
+        logger.info("データの事前処理が完了しました")
+        return processed_data
+        
+    except Exception as e:
+        logger.error(f"データの事前処理中にエラーが発生しました: {e}")
+        return data
 
 def build_analysis_prompt(form_data: Dict[str, Any], query_data: List[Dict]) -> str:
     """Gemini用の分析プロンプトを構築"""
@@ -966,10 +1018,15 @@ def build_analysis_prompt(form_data: Dict[str, Any], query_data: List[Dict]) -> 
     3. ピックアップフラグの一致
     4. 回数制限の近似値
 
-    {json.dumps(query_data, ensure_ascii=False, indent=2)}
+    **データ概要（詳細は省略）:**
+    - 最高類似度スコア: {max([item.get('similarity_score', 0) for item in query_data])}
+    - 平均類似度スコア: {sum([item.get('similarity_score', 0) for item in query_data]) / len(query_data):.1f}
+    - 類似度分布: {len([item for item in query_data if item.get('similarity_score', 0) >= 100])}件（高類似度）
 
     ## 分析依頼
-上記の計画中のガチャ情報と類似度検索結果を基に、以下の形式で分析してください：
+上記の計画中のガチャ情報と類似度検索結果を基に、以下の形式で分析してください。
+
+**重要**: 説明文や挨拶文は一切含めず、以下の形式のレポートのみを出力してください。
 
 ### **AI分析サマリー（500字以内）**
 計画中のガチャの全体像と主要な洞察を簡潔にまとめてください。類似度の高い過去データとの比較、全体的な傾向、主要な成功要因や注意点を含めてください。
@@ -996,9 +1053,11 @@ def build_analysis_prompt(form_data: Dict[str, Any], query_data: List[Dict]) -> 
    - ジェム数や回数制限の最適化案
    - 想定される課題への対策
 
-**重要**: 各セクションは指定された文字数制限を厳守してください。
-分析結果は日本語で、運営チームが意思決定に活用できる具体的で実用的な内容で回答してください。
-数値データがある場合は具体的に言及してください。
+**重要**: 
+- 各セクションは指定された文字数制限を厳守してください
+- 説明文、挨拶文、マークダウン記号（---）は一切含めないでください
+- 分析結果は日本語で、運営チームが意思決定に活用できる具体的で実用的な内容で回答してください
+- 数値データがある場合は具体的に言及してください
     """
     
     return prompt

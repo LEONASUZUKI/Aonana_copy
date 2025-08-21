@@ -674,6 +674,9 @@
                     // プレースホルダーを非表示にして分析結果を表示
                     summaryPlaceholder.style.display = 'none';
                     
+                    // 分析テキストからAI分析サマリー部分のみを抽出
+                    const summaryContent = extractSummaryContent(analysis.toString());
+                    
                     // 分析結果のHTMLを作成
                     const analysisHTML = 
                         '<div class="gemini-analysis-result">' +
@@ -684,7 +687,7 @@
                                 '</div>' +
                             '</div>' +
                             '<div class="analysis-content">' +
-                                '<div class="analysis-text">' + analysis + '</div>' +
+                                '<div class="analysis-text">' + summaryContent + '</div>' +
                             '</div>' +
                         '</div>';
                     
@@ -693,6 +696,35 @@
                 }
             } catch (error) {
                 console.error('Gemini分析結果の表示でエラーが発生しました:', error);
+            }
+        }
+        
+        // AI分析サマリーの内容を抽出
+        function extractSummaryContent(text) {
+            try {
+                const startMarker = '### **AI分析サマリー（500字以内）**';
+                const endMarker = '### **詳細分析（各150字以内）**';
+                
+                const startIndex = text.indexOf(startMarker);
+                if (startIndex === -1) return text; // マーカーが見つからない場合は全体を返す
+                
+                const startContentIndex = startIndex + startMarker.length;
+                const endIndex = text.indexOf(endMarker, startContentIndex);
+                
+                if (endIndex === -1) {
+                    // 終了マーカーが見つからない場合は、開始マーカー以降の全体を返す
+                    return text.substring(startContentIndex).trim();
+                }
+                
+                let content = text.substring(startContentIndex, endIndex).trim();
+                
+                // 不要な文字を除去
+                content = content.replace(/^[:：\s\n]+/, '').replace(/[\s\n]+$/, '');
+                
+                return content;
+            } catch (error) {
+                console.error('AI分析サマリーの抽出でエラーが発生しました:', error);
+                return text; // エラー時は元のテキストを返す
             }
         }
         
@@ -771,12 +803,12 @@
                 // 分析テキストから詳細分析セクションを抽出
                 const analysisText = analysis.toString();
                 
-                // 各セクションの内容を抽出
+                // 各セクションの内容を抽出（より正確な抽出）
                 const sections = {
-                    '類似度分析': extractSectionContent(analysisText, '類似度分析', 'パフォーマンス予測'),
-                    'パフォーマンス予測': extractSectionContent(analysisText, 'パフォーマンス予測', 'リスク要因'),
-                    'リスク要因': extractSectionContent(analysisText, 'リスク要因', '推奨事項'),
-                    '推奨事項': extractSectionContent(analysisText, '推奨事項', '')
+                    '類似度分析': extractSectionContent(analysisText, '1. **類似度分析**', '2. **パフォーマンス予測**'),
+                    'パフォーマンス予測': extractSectionContent(analysisText, '2. **パフォーマンス予測**', '3. **リスク要因**'),
+                    'リスク要因': extractSectionContent(analysisText, '3. **リスク要因**', '4. **推奨事項**'),
+                    '推奨事項': extractSectionContent(analysisText, '4. **推奨事項**', '')
                 };
                 
                 // 各セクションに内容を表示
