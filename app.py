@@ -639,17 +639,21 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 1. **優先度1（最重要）**: ピックアップフラグの一致 - PickUpFlagカラムで判定
 2. **優先度2**: 回数制限の近似値 - PlayLimitカラムで±30%の範囲で類似度計算
 3. **優先度3**: ジェム数の近似値 - TotalGemValueカラムで±30%の範囲で類似度計算
-4. **優先度4**: 回転回数（PaidPlayCount + NonPaidPlayCount）の上位性 - より多くの回転回数を持つガチャを優先
+4. **優先度4**: 新キャラ含有の一致 - NewRarity4Flagカラムで判定
+5. **優先度5**: 回転回数（PaidPlayCount + NonPaidPlayCount）の上位性 - より多くの回転回数を持つガチャを優先
 
 ## 新キャラ判定の方法
-新キャラ判定フラグは制作中です。
-現状では、ユーザーの新キャラ有無のインプット情報は無視をしてください。
+**NewRarity4Flagカラムを使用して新キャラ有無を判定してください:**
+- `NewRarity4Flag = 1`: 新キャラあり
+- `NewRarity4Flag = 0`: 新キャラなし
+- このフラグは`rudel-da-training.kensyu_dm.gacha_basic_info`テーブル（t1）に存在します
 
 ## 類似度スコア計算ルール
 - ピックアップフラグの一致: +100ポイント
 - 回数制限の近似値: +70ポイント（完全一致）〜+50ポイント（30%差）
 - ジェム数の近似値: +50ポイント（完全一致）〜+30ポイント（30%差）
-- 回転回数ボーナス: +30ポイント（10000000回以上）、+20ポイント（100000回以上）、+10ポイント（80000回以上）
+- 新キャラ含有の一致: +80ポイント（NewRarity4Flagで判定）
+- 回転回数ボーナス: +30ポイント（1000000回以上）、+20ポイント（100000回以上）、+10ポイント（10000回以上）
 
 ## 無料ガチャフィルター
 - free: (GemFlag=1の時のPointValue) = 0 AND PointValue = 0
@@ -669,6 +673,7 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 - GachaEndAt (date): ガチャ終了日
 - PlayLimit (int): ガチャを回す回数制限（0は制限なし）
 - PickUpFlag (int): ピックアップフラグ（1: ピックアップあり, 0: ピックアップなし, -1: ピックアップ未定）
+- NewRarity4Flag (int): 新キャラ含有フラグ（1: 新キャラあり, 0: 新キャラなし）
 - GachaRenzokuCount (int): ガチャ連続数（1: 連続なしの単発ガチャ, 連続アリの場合は、連続数が格納されている）
 
 ### ジェム・プレイ回数テーブル: `{GCPConfig.BIGQUERY_TABLE_GEM_PLAY_COUNT}` (t2)
@@ -709,7 +714,7 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 **短縮名（gacha_basic_info等）は使用しないでください。**
 
 ## カラム参照ルール
-- GachaName, GachaStartAt, GachaEndAt, PlayLimit, PickUpFlag, GachaRenzokuCount → t1テーブル
+- GachaName, GachaStartAt, GachaEndAt, PlayLimit, PickUpFlag, NewRarity4Flag, GachaRenzokuCount → t1テーブル
 - GemFlag, PointName, PointValue, TotalGemValue, PaidPlayCount, NonPaidPlayCount, TotalPlayHigh, TotalPlayMiddle, TotalPlayLow, TotalPlayZero → t2テーブル
 - FrameId, FrameRate, FrameCount, FramePickUpLimit → t3テーブル（集約して使用）
 
@@ -771,21 +776,22 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 3. GachaEndAt
 4. PlayLimit
 5. PickUpFlag
-6. GachaRenzokuCount
-7. GemFlag
-8. PointName
-9. PointValue
-10. PaidPlayCount
-11. NonPaidPlayCount
-12. TotalGemValue
-13. TotalPlayHigh
-14. TotalPlayMiddle
-15. TotalPlayLow
-16. TotalPlayZero
-17. STRING_AGG(CAST(t3.FrameId AS STRING), ', ') AS FrameId
-18. STRING_AGG(CAST(t3.FrameRate AS STRING), ', ') AS FrameRate
-19. STRING_AGG(CAST(t3.FrameCount AS STRING), ', ') AS FrameCount
-20. STRING_AGG(CAST(t3.FramePickUpLimit AS STRING), ', ') AS FramePickUpLimit
+6. NewRarity4Flag
+7. GachaRenzokuCount
+8. GemFlag
+9. PointName
+10. PointValue
+11. PaidPlayCount
+12. NonPaidPlayCount
+13. TotalGemValue
+14. TotalPlayHigh
+15. TotalPlayMiddle
+16. TotalPlayLow
+17. TotalPlayZero
+18. STRING_AGG(CAST(t3.FrameId AS STRING), ', ') AS FrameId
+19. STRING_AGG(CAST(t3.FrameRate AS STRING), ', ') AS FrameRate
+20. STRING_AGG(CAST(t3.FrameCount AS STRING), ', ') AS FrameCount
+21. STRING_AGG(CAST(t3.FramePickUpLimit AS STRING), ', ') AS FramePickUpLimit
 
 ## クエリ構造の制約（重要）
 **以下の構造を使用してください（フレーム情報の集約と回転回数での並び替えを含む）：**
@@ -797,6 +803,7 @@ SELECT
     t1.GachaEndAt,
     t1.PlayLimit,
     t1.PickUpFlag,
+    t1.NewRarity4Flag,
     t1.GachaRenzokuCount,
     t2.GemFlag,
     t2.PointName,
@@ -827,6 +834,10 @@ SELECT
         ELSE 0 
     END +
     CASE 
+        WHEN t1.NewRarity4Flag = {form_data['new_character']} THEN 80
+        ELSE 0 
+    END +
+    CASE 
         WHEN (t2.PaidPlayCount + t2.NonPaidPlayCount) >= 1000 THEN 30
         WHEN (t2.PaidPlayCount + t2.NonPaidPlayCount) >= 500 THEN 20
         WHEN (t2.PaidPlayCount + t2.NonPaidPlayCount) >= 100 THEN 10
@@ -844,7 +855,7 @@ WHERE
         ELSE TRUE
     END
 GROUP BY 
-    t1.mGachaCategoryId, t1.GachaName, t1.GachaStartAt, t1.GachaEndAt, t1.PlayLimit, t1.PickUpFlag, t1.GachaRenzokuCount,
+    t1.mGachaCategoryId, t1.GachaName, t1.GachaStartAt, t1.GachaEndAt, t1.PlayLimit, t1.PickUpFlag, t1.NewRarity4Flag, t1.GachaRenzokuCount,
     t2.GemFlag, t2.PointName, t2.PointValue, t2.TotalGemValue, t2.PaidPlayCount, t2.NonPaidPlayCount,
     t2.TotalPlayHigh, t2.TotalPlayMiddle, t2.TotalPlayLow, t2.TotalPlayZero
 ORDER BY 
