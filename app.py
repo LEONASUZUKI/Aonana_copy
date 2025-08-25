@@ -609,15 +609,11 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
         # データ量制限のため、取得件数を制限
         max_reference_count = min(int(form_data.get('reference_count', 5)), 10)
         
-        # 選択カラムの処理（データ量制限のため主要なカラムのみ）
-        essential_columns = [
-            'GachaName', 'GachaStartAt', 'PickUpFlag', 'PlayLimit', 
-            'TotalGemValue', 'PaidPlayCount', 'NonPaidPlayCount',
-            'GroupedGroupName', 'FrameRate'
-        ]
+        # 選択カラムの処理（ユーザー選択カラムのみを使用）
+        essential_columns = form_data['columns']  # ユーザー選択カラムを必須カラムとして使用
         
-        # ユーザーが選択したカラムと必須カラムを結合（重複除去）
-        all_columns = list(set(form_data['columns'] + essential_columns))
+        # ユーザーが選択したカラムをそのまま使用
+        all_columns = form_data['columns']
         selected_columns = ', '.join(all_columns)
         
         prompt = f"""
@@ -740,7 +736,7 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 2. **回転回数（PaidPlayCount + NonPaidPlayCount）で上位のガチャを優先**して類似度スコアを計算
 3. similarity_score DESC, (t2.PaidPlayCount + t2.NonPaidPlayCount) DESC, t1.GachaStartAt DESC の順でソート
 4. 最大{max_reference_count}件取得
-5. **ユーザーが指定したカラムのみ出力すること**
+5. **以下のユーザー指定カラムを必ず出力に含めること: {', '.join(all_columns)}**
 6. テーブルエイリアスを正しく使用すること
 7. **t3テーブルのフレーム情報は必ず集約して1レコードにまとめること**
 
