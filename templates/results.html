@@ -878,6 +878,12 @@
                 const savedAnalysisData = localStorage.getItem('lastAnalysisData');
                 if (savedAnalysisData) {
                     const analysisData = JSON.parse(savedAnalysisData);
+                    
+                    // 分析結果が正常に存在する場合はエラー状態を非表示
+                    if (analysisData && (analysisData.analysis || analysisData.query_result)) {
+                        hideAllErrors();
+                    }
+                    
                     displayAnalysisResults(analysisData);
                     localStorage.removeItem('lastAnalysisData'); // 使用後は削除
                 }
