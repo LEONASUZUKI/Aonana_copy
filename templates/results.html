@@ -172,36 +172,7 @@
                 </div>
             </div>
 
-            <!-- 詳細分析 -->
-            <div class="results-section">
-                <div class="section-title">詳細分析</div>
-                <div class="analysis-details-grid">
-                    <div class="analysis-card">
-                        <h4>類似度分析</h4>
-                        <div class="analysis-placeholder">
-                            <p>計画中のガチャと過去のガチャの類似点・相違点を分析</p>
-                        </div>
-                    </div>
-                    <div class="analysis-card">
-                        <h4>パフォーマンス予測</h4>
-                        <div class="analysis-placeholder">
-                            <p>過去データから予想される回転数や収益性を分析</p>
-                        </div>
-                    </div>
-                    <div class="analysis-card">
-                        <h4>リスク要因</h4>
-                        <div class="analysis-placeholder">
-                            <p>注意すべき点や改善提案を分析</p>
-                        </div>
-                    </div>
-                    <div class="analysis-card">
-                        <h4>推奨事項</h4>
-                        <div class="analysis-placeholder">
-                            <p>運営への具体的な提案を生成</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
+
 
         </div>
     </div>
@@ -686,10 +657,7 @@
                     }
                 }
                 
-                // 詳細分析セクションの表示
-                if (analysisData.analysis) {
-                    displayDetailedAnalysis(analysisData.analysis);
-                }
+
                 
             } catch (error) {
                 console.error('分析結果の表示でエラーが発生しました:', error);
@@ -835,158 +803,12 @@
             checkAnalysisResults();
         });
         
-        // 詳細分析セクションを表示
-        function displayDetailedAnalysis(analysis) {
-            try {
-                // 分析テキストから詳細分析セクションを抽出
-                const analysisText = analysis.toString();
-                console.log('詳細分析処理開始:', analysisText.substring(0, 200) + '...');
-                
-                // 各セクションの内容を抽出（より正確な抽出）
-                const sections = {
-                    '類似度分析': extractSectionContent(analysisText, '1. **類似度分析**', '2. **パフォーマンス予測**'),
-                    'パフォーマンス予測': extractSectionContent(analysisText, '2. **パフォーマンス予測**', '3. **リスク要因**'),
-                    'リスク要因': extractSectionContent(analysisText, '3. **リスク要因**', '4. **推奨事項**'),
-                    '推奨事項': extractSectionContent(analysisText, '4. **推奨事項**', '')
-                };
-                
-                console.log('抽出されたセクション:', sections);
-                
-                // 各セクションに内容を表示
-                Object.keys(sections).forEach(sectionName => {
-                    const content = sections[sectionName];
-                    if (content) {
-                        console.log(`${sectionName}の内容:`, content.substring(0, 100) + '...');
-                        updateAnalysisCard(sectionName, content);
-                    } else {
-                        console.log(`${sectionName}の内容が抽出できませんでした`);
-                    }
-                });
-                
-            } catch (error) {
-                console.error('詳細分析の表示でエラーが発生しました:', error);
-            }
-        }
+
         
-        // セクション内容を抽出
-        function extractSectionContent(text, startMarker, endMarker) {
-            try {
-                console.log(`セクション抽出開始: ${startMarker} → ${endMarker}`);
+
                 
-                // 複数のマーカーパターンを試す
-                const startPatterns = [
-                    startMarker,
-                    startMarker.replace(/\*\*/g, ''), // **を除去
-                    startMarker.replace(/\*\*/g, '').replace(/^\d+\.\s*/, ''), // 番号も除去
-                    startMarker.replace(/\*\*/g, '').replace(/^\d+\.\s*/, '').replace(/^\s*/, '') // 前の空白も除去
-                ];
-                
-                let startIndex = -1;
-                let usedStartPattern = '';
-                
-                for (const pattern of startPatterns) {
-                    startIndex = text.indexOf(pattern);
-                    if (startIndex !== -1) {
-                        usedStartPattern = pattern;
-                        break;
-                    }
-                }
-                
-                if (startIndex === -1) {
-                    console.log(`開始マーカーが見つかりません: ${startMarker}`);
-                    return null;
-                }
-                
-                console.log(`開始マーカー発見: "${usedStartPattern}" at ${startIndex}`);
-                
-                const startContentIndex = startIndex + usedStartPattern.length;
-                let endIndex;
-                
-                if (endMarker && endMarker !== '') {
-                    // 終了マーカーも複数パターンを試す
-                    const endPatterns = [
-                        endMarker,
-                        endMarker.replace(/\*\*/g, ''),
-                        endMarker.replace(/\*\*/g, '').replace(/^\d+\.\s*/, ''),
-                        endMarker.replace(/\*\*/g, '').replace(/^\d+\.\s*/, '').replace(/^\s*/, '')
-                    ];
-                    
-                    for (const pattern of endPatterns) {
-                        endIndex = text.indexOf(pattern, startContentIndex);
-                        if (endIndex !== -1) {
-                            console.log(`終了マーカー発見: "${pattern}" at ${endIndex}`);
-                            break;
-                        }
-                    }
-                } else {
-                    endIndex = text.length;
-                }
-                
-                if (endIndex === -1) {
-                    endIndex = text.length;
-                    console.log('終了マーカーが見つからないため、テキスト末尾まで使用');
-                }
-                
-                let content = text.substring(startContentIndex, endIndex).trim();
-                
-                // 不要な文字を除去
-                content = content.replace(/^[:：\s\n]+/, '').replace(/[\s\n]+$/, '');
-                
-                console.log(`抽出された内容: ${content.substring(0, 100)}...`);
-                
-                return content;
-            } catch (error) {
-                console.error('セクション内容の抽出でエラーが発生しました:', error);
-                return null;
-            }
-        }
-        
-        // 分析カードの内容を更新
-        function updateAnalysisCard(sectionName, content) {
-            try {
-                console.log(`分析カード更新開始: ${sectionName}`);
-                
-                // セクション名に対応するカードを検索
-                const cards = document.querySelectorAll('.analysis-card');
-                let targetCard = null;
-                
-                cards.forEach(card => {
-                    const title = card.querySelector('h4');
-                    if (title && title.textContent === sectionName) {
-                        targetCard = card;
-                        console.log(`対象カード発見: ${sectionName}`);
-                    }
-                });
-                
-                if (targetCard) {
-                    const placeholder = targetCard.querySelector('.analysis-placeholder');
-                    if (placeholder) {
-                        // プレースホルダーを非表示にして内容を表示
-                        placeholder.style.display = 'none';
-                        
-                        // 既存の分析内容があれば削除
-                        const existingContent = targetCard.querySelector('.analysis-content');
-                        if (existingContent) {
-                            existingContent.remove();
-                        }
-                        
-                        // 分析内容を表示
-                        const contentDiv = document.createElement('div');
-                        contentDiv.className = 'analysis-content';
-                        contentDiv.innerHTML = '<p>' + content + '</p>';
-                        
-                        targetCard.appendChild(contentDiv);
-                        console.log(`${sectionName}の内容を更新しました`);
-                    } else {
-                        console.log(`${sectionName}のプレースホルダーが見つかりません`);
-                    }
-                } else {
-                    console.log(`${sectionName}の対象カードが見つかりません`);
-                }
-            } catch (error) {
-                console.error('分析カードの更新でエラーが発生しました:', error);
-            }
-        }
+
+
         
         // CSVダウンロード機能
         function downloadCSV() {

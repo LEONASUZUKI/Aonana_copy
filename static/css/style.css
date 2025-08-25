@@ -812,56 +812,9 @@ body {
     gap: 1rem;
 }
 
-/* 詳細分析グリッド */
-.analysis-details-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    gap: 1.5rem;
-}
 
-.analysis-card {
-    background: var(--white);
-    border: 1px solid var(--border-color);
-    border-radius: var(--border-radius);
-    padding: 1.5rem;
-    transition: all 0.3s ease;
-}
 
-.analysis-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-}
 
-.analysis-card h4 {
-    color: var(--text-dark);
-    margin-bottom: 1rem;
-    font-size: 1.1rem;
-    font-weight: 600;
-    border-bottom: 2px solid var(--secondary-color);
-    padding-bottom: 0.5rem;
-}
-
-.analysis-placeholder {
-    color: var(--text-light);
-    line-height: 1.6;
-}
-
-/* 詳細分析内容 */
-.analysis-content {
-    margin-top: 1rem;
-    padding: 1rem;
-    background: var(--light-bg);
-    border-radius: 8px;
-    border-left: 4px solid var(--secondary-color);
-}
-
-.analysis-content p {
-    margin: 0;
-    color: var(--text-dark);
-    font-size: 0.9rem;
-    line-height: 1.6;
-    text-align: justify;
-}
 
 /* データテーブルの横スクロール対応 */
 .data-table {
@@ -1335,9 +1288,7 @@ body {
         justify-content: center;
     }
     
-    .analysis-details-grid {
-        grid-template-columns: 1fr;
-    }
+
     
     .history-container {
         margin: 1rem auto;
