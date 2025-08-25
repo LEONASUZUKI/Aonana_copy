@@ -320,11 +320,14 @@
                 return;
             }
 
+            // 現在表示されている入力条件を取得
+            const currentFormData = getCurrentFormData();
+            
             // 保存するデータを収集
             const reportData = {
                 name: reportName,
                 timestamp: new Date().toISOString(),
-                formData: window.serverData ? window.serverData.formData : null,
+                formData: currentFormData,
                 aiAnalysis: aiAnalysis  // AI分析サマリーを追加
             };
 
@@ -454,6 +457,58 @@
             document.getElementById('aiErrorState').style.display = 'none';
             document.getElementById('summaryPlaceholder').style.display = 'flex';
             alert('AI分析を再実行します...');
+        }
+
+        // 現在表示されている入力条件を取得
+        function getCurrentFormData() {
+            try {
+                const conditionItems = document.querySelectorAll('.condition-item');
+                if (conditionItems.length === 0) return null;
+                
+                const formData = {};
+                
+                // ピックアップ
+                const pickupValue = conditionItems[0]?.querySelector('.condition-value')?.textContent?.trim();
+                const pickupMap = {'あり': '1', 'なし': '0', '未定': '-1'};
+                formData.pickup_gacha = pickupMap[pickupValue] || pickupValue;
+                
+                // 新キャラ
+                const newCharValue = conditionItems[1]?.querySelector('.condition-value')?.textContent?.trim();
+                const newCharMap = {'あり': '1', 'なし': '0'};
+                formData.new_character = newCharMap[newCharValue] || newCharValue;
+                
+                // 無料ガチャ有無
+                const freeGachaValue = conditionItems[2]?.querySelector('.condition-value')?.textContent?.trim();
+                const freeGachaMap = {'無料': 'free', '有料': 'paid', '未定': 'undecided'};
+                formData.free_gacha = freeGachaMap[freeGachaValue] || freeGachaValue;
+                
+                // 消費ジェム数
+                const gemValue = conditionItems[3]?.querySelector('.condition-value')?.textContent?.replace('ジェム', '').trim();
+                formData.gem_consumption = gemValue !== '-' ? gemValue : '0';
+                
+                // 消費チケット数
+                const ticketValue = conditionItems[4]?.querySelector('.condition-value')?.textContent?.replace('チケット', '').trim();
+                formData.ticket_consumption = ticketValue !== '-' ? ticketValue : '0';
+                
+                // 回数制限
+                const playLimitValue = conditionItems[5]?.querySelector('.condition-value')?.textContent?.trim();
+                formData.play_limit = playLimitValue === '制限なし' ? '0' : playLimitValue.replace('回', '');
+                
+                // 参考ガチャ個数
+                const refCountValue = conditionItems[6]?.querySelector('.condition-value')?.textContent?.replace('件', '').trim();
+                formData.reference_count = refCountValue !== '-' ? refCountValue : '5';
+                
+                // 表示カラム（簡易的に項目数のみ保存）
+                const columnValue = conditionItems[7]?.querySelector('.condition-value')?.textContent?.trim();
+                formData.columns = []; // 実際のカラム名は復元困難なので空配列
+                
+                console.log('現在の入力条件を取得:', formData);
+                return formData;
+                
+            } catch (error) {
+                console.error('入力条件の取得でエラーが発生しました:', error);
+                return null;
+            }
         }
 
         // 入力条件を画面に表示
@@ -686,15 +741,9 @@
                     // 分析テキストからAI分析サマリー部分のみを抽出
                     const summaryContent = extractSummaryContent(analysis.toString());
                     
-                    // 分析結果のHTMLを作成
+                    // 分析結果のHTMLを作成（ヘッダーなし、AI分析サマリーのみ）
                     const analysisHTML = 
                         '<div class="gemini-analysis-result">' +
-                            '<div class="analysis-header">' +
-                                '<div class="gemini-icon">🤖</div>' +
-                                '<div class="analysis-title">' +
-                                    '<h4>Gemini 2.5 Pro による分析結果</h4>' +
-                                '</div>' +
-                            '</div>' +
                             '<div class="analysis-content">' +
                                 '<div class="analysis-text">' + summaryContent + '</div>' +
                             '</div>' +
@@ -890,15 +939,9 @@
                     // プレースホルダーを非表示にして分析結果を表示
                     summaryPlaceholder.style.display = 'none';
                     
-                    // 分析結果のHTMLを作成
+                    // 分析結果のHTMLを作成（ヘッダーなし、AI分析サマリーのみ）
                     const analysisHTML = 
                         '<div class="gemini-analysis-result">' +
-                            '<div class="analysis-header">' +
-                                '<div class="gemini-icon">🤖</div>' +
-                                '<div class="analysis-title">' +
-                                    '<h4>Gemini 2.5 Pro による分析結果</h4>' +
-                                '</div>' +
-                            '</div>' +
                             '<div class="analysis-content">' +
                                 '<div class="analysis-text">' + aiAnalysis + '</div>' +
                             '</div>' +
