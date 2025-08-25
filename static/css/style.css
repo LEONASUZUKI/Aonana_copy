@@ -691,6 +691,16 @@ body {
     background: #A5B247;
 }
 
+.action-button.reanalyze-btn {
+    background: #007ACC;
+    width: auto;
+    margin: 0;
+}
+
+.action-button.reanalyze-btn:hover {
+    background: #005A9F;
+}
+
 .results-section {
     margin-bottom: 3rem;
 }

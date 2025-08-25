@@ -38,6 +38,9 @@
                     <button class="action-button secondary" onclick="goBack()">
                         ← インプット画面に戻る
                     </button>
+                    <button class="action-button reanalyze-btn" onclick="reanalyzeWithSameConditions()" id="reanalyzeBtn" style="display: none;">
+                        🔄 同じ条件で再分析
+                    </button>
                     <button class="action-button save-btn" onclick="saveReport()">
                         レポートを保存
                     </button>
@@ -114,7 +117,7 @@
             </div>
 
             <!-- 類似ガチャデータ -->
-            <div class="results-section">
+            <div class="results-section" id="similarGachaDataSection">
                 <div class="section-title">類似ガチャデータ</div>
                 <div class="data-table-card">
                     <div class="table-controls">
@@ -287,6 +290,70 @@
 
         function goBack() {
             window.location.href = '/';
+        }
+
+        // 同じ条件で再分析
+        function reanalyzeWithSameConditions() {
+            try {
+                // 保存されたレポートデータから入力条件を取得
+                if (!window.serverData || !window.serverData.reportData || !window.serverData.reportData.form_data) {
+                    alert('再分析に必要な条件データが見つかりません。');
+                    return;
+                }
+
+                const formData = window.serverData.reportData.form_data;
+                
+                // 全カラムを選択するように修正
+                const allColumns = [
+                    'GachaName', 'GachaStartAt', 'GachaEndAt', 'PlayLimit', 'PickUpFlag', 'NewRarity4Flag', 'GachaRenzokuCount',
+                    'GemFlag', 'PointName', 'PointValue', 'GemValue', 'TotalGemValue', 'PaidPlayCount', 'NonPaidPlayCount',
+                    'TotalPlayHigh', 'TotalPlayMiddle', 'TotalPlayLow', 'TotalPlayZero',
+                    'GroupedGroupName', 'GroupName', 'FrameId', 'FrameRate', 'FrameCount', 'FramePickUpLimit'
+                ];
+                
+                // 再分析用のフォームデータを作成
+                const reanalysisData = {
+                    ...formData,
+                    columns: allColumns  // 全カラムを指定
+                };
+
+                console.log('再分析開始:', reanalysisData);
+
+                // 分析リクエストを送信
+                fetch('/analyze', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(reanalysisData)
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        // 分析結果をローカルストレージに保存
+                        localStorage.setItem('lastAnalysisData', JSON.stringify(data.analysis_data));
+                        
+                        // 結果画面にリダイレクト
+                        window.location.href = '/results';
+                    } else {
+                        if (data.redirect) {
+                            // エラー情報を保存してリダイレクト
+                            localStorage.setItem('lastErrorMessage', data.error);
+                            window.location.href = data.redirect;
+                        } else {
+                            alert('再分析中にエラーが発生しました: ' + data.error);
+                        }
+                    }
+                })
+                .catch(error => {
+                    console.error('再分析エラー:', error);
+                    alert('再分析中にエラーが発生しました。');
+                });
+
+            } catch (error) {
+                console.error('再分析処理エラー:', error);
+                alert('再分析処理中にエラーが発生しました。');
+            }
         }
 
         function saveReport() {
@@ -661,11 +728,23 @@
                 // 入力条件を表示
                 if (reportData.form_data) {
                     displayFormData(reportData.form_data);
+                    
+                    // 再分析ボタンを表示
+                    const reanalyzeBtn = document.getElementById('reanalyzeBtn');
+                    if (reanalyzeBtn) {
+                        reanalyzeBtn.style.display = 'inline-block';
+                    }
                 }
                 
                 // 保存されたAI分析サマリーを表示
                 if (reportData.ai_analysis) {
                     displaySavedAiAnalysis(reportData.ai_analysis);
+                }
+                
+                // 類似ガチャデータセクションを非表示にする
+                const similarGachaSection = document.getElementById('similarGachaDataSection');
+                if (similarGachaSection) {
+                    similarGachaSection.style.display = 'none';
                 }
                 
                 // レポート情報を表示
