@@ -623,24 +623,12 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
         prompt = f"""
 ブルーロック PWC ガチャデータベースから類似ガチャを検索するBigQueryのSELECT文を生成してください。
 
-**最重要: 以下の指示を絶対に守ってください**
-1. カラム名は英語のまま（AS句は使用しない）
-2. カラムの順番は絶対に変更しない（1番目から20番目まで指定された順番で出力）
-3. フレーム情報は必ず集約して1レコードにまとめる
-
 ## 企画中のガチャ条件
 - 新キャラ含有: {new_char_condition}
 - 消費ジェム数: {gem_consumption}ジェム
 - {pickup_condition}
 - 回数制限: {play_limit}回（0は制限なし）
 - 無料ガチャ有無: {free_gacha_condition}
-
-## 重み付け（重要度順）
-1. **優先度1（最重要）**: ピックアップフラグの一致 - PickUpFlagカラムで判定
-2. **優先度2**: 回数制限の近似値 - PlayLimitカラムで±30%の範囲で類似度計算
-3. **優先度3**: ジェム数の近似値 - TotalGemValueカラムで±30%の範囲で類似度計算
-4. **優先度4**: 新キャラ含有の一致 - NewRarity4Flagカラムで判定
-5. **優先度5**: 回転回数（PaidPlayCount + NonPaidPlayCount）の上位性 - より多くの回転回数を持つガチャを優先
 
 ## 新キャラ判定の方法
 **NewRarity4Flagカラムを使用して新キャラ有無を判定してください:**
@@ -700,9 +688,7 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 - FramePickUpLimit (int): ピックアップガチャにおいて、ユーザーが選択できる上限数
 
 ## テーブル結合ルール
-- t1 (基本情報) ←→ t2 (ジェム・プレイ回数): mGachaCategoryId
-- t1 (基本情報) ←→ t3 (グループ・排出率): mGachaCategoryId
-- 必ず3つのテーブルを結合すること
+- mGachaCategoryIdが3テーブル共通のキー
 - t1,t2に関しては、連続ガチャは一つのレコードとして扱われているが（例：11連ガチャの場合は、1レコード分ある）、t3のみ連続ガチャは複数のレコードとして扱われている（例：11連ガチャの場合は、フレームごとにカテゴライズされたレコードがある）
 
 ## テーブル名の指定ルール（重要）
@@ -711,12 +697,6 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 - ジェム・プレイ回数テーブル: `rudel-da-training.kensyu_dm.gacha_gem_play_count`
 - グループ・排出率テーブル: `rudel-da-training.kensyu_dm.gacha_group_rate`
 
-**短縮名（gacha_basic_info等）は使用しないでください。**
-
-## カラム参照ルール
-- GachaName, GachaStartAt, GachaEndAt, PlayLimit, PickUpFlag, NewRarity4Flag, GachaRenzokuCount → t1テーブル
-- GemFlag, PointName, PointValue, TotalGemValue, PaidPlayCount, NonPaidPlayCount, TotalPlayHigh, TotalPlayMiddle, TotalPlayLow, TotalPlayZero → t2テーブル
-- FrameId, FrameRate, FrameCount, FramePickUpLimit → t3テーブル（集約して使用）
 
 ## 重要: 「枠名」選択時の処理
 **ユーザーが「枠名」を選択した場合:**
@@ -734,10 +714,6 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 
 **理由**: `STRING_AGG`関数は文字列型の引数のみを受け付けます
 
-## 重要: カラム名の注意点
-- 結合キー: `mGachaCategoryId` (大文字のI、小文字のdではない)
-- ジェム消費数: `GemFlag = 1`の時の`PointValue` (t2テーブル)
-- **注意**: `GemValue`カラムは存在しないため、`GemFlag`と`PointValue`の組み合わせでジェム消費数を判定
 
 ```
 
@@ -753,7 +729,7 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
    - `SUM(t3.FrameCount)` - 総フレーム数
 3. **回転回数での並び替え**: `(PaidPlayCount + NonPaidPlayCount) DESC`で上位のガチャを優先（固定閾値：10000000回以上、100000回以上、80000回以上）
 
-### 相関サブクエリの制約
+### 相関サブクエリの制約（重要）
 **BigQueryでは相関サブクエリが使用できません。以下の方法を使用してください：**
 1. **CASE文**: 直接的な条件判定
 2. **LEFT JOIN + UNNEST**: 配列を展開してJOIN
@@ -764,106 +740,9 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 2. **回転回数（PaidPlayCount + NonPaidPlayCount）で上位のガチャを優先**して類似度スコアを計算
 3. similarity_score DESC, (t2.PaidPlayCount + t2.NonPaidPlayCount) DESC, t1.GachaStartAt DESC の順でソート
 4. 最大{max_reference_count}件取得
-5. **指定された順番とカラム名で出力すること**（以下の順番で固定）
+5. **ユーザーが指定したカラムのみ出力すること**
 6. テーブルエイリアスを正しく使用すること
 7. **t3テーブルのフレーム情報は必ず集約して1レコードにまとめること**
-
-### 出力カラムの順番と名前（固定・絶対に守ること）
-**以下の順番とカラム名でSELECT文を作成してください。順番を変更してはいけません。**
-
-1. GachaName
-2. GachaStartAt
-3. GachaEndAt
-4. PlayLimit
-5. PickUpFlag
-6. NewRarity4Flag
-7. GachaRenzokuCount
-8. GemFlag
-9. PointName
-10. PointValue
-11. PaidPlayCount
-12. NonPaidPlayCount
-13. TotalGemValue
-14. TotalPlayHigh
-15. TotalPlayMiddle
-16. TotalPlayLow
-17. TotalPlayZero
-18. STRING_AGG(CAST(t3.FrameId AS STRING), ', ') AS FrameId
-19. STRING_AGG(CAST(t3.FrameRate AS STRING), ', ') AS FrameRate
-20. STRING_AGG(CAST(t3.FrameCount AS STRING), ', ') AS FrameCount
-21. STRING_AGG(CAST(t3.FramePickUpLimit AS STRING), ', ') AS FramePickUpLimit
-
-## クエリ構造の制約（重要）
-**以下の構造を使用してください（フレーム情報の集約と回転回数での並び替えを含む）：**
-```sql
--- 正しい構造例（フレーム情報集約版・指定順番・英語カラム名）
-SELECT 
-    t1.GachaName,
-    t1.GachaStartAt,
-    t1.GachaEndAt,
-    t1.PlayLimit,
-    t1.PickUpFlag,
-    t1.NewRarity4Flag,
-    t1.GachaRenzokuCount,
-    t2.GemFlag,
-    t2.PointName,
-    t2.PointValue,
-    t2.PaidPlayCount,
-    t2.NonPaidPlayCount,
-    t2.TotalGemValue,
-    t2.TotalPlayHigh,
-    t2.TotalPlayMiddle,
-    t2.TotalPlayLow,
-    t2.TotalPlayZero,
-    STRING_AGG(CAST(t3.FrameId AS STRING), ', ') AS FrameId,
-    STRING_AGG(CAST(t3.FrameRate AS STRING), ', ') AS FrameRate,
-    STRING_AGG(CAST(t3.FrameCount AS STRING), ', ') AS FrameCount,
-    STRING_AGG(CAST(t3.FramePickUpLimit AS STRING), ', ') AS FramePickUpLimit,
-    CASE 
-        WHEN t1.PickUpFlag = {form_data['pickup_gacha']} THEN 100
-        ELSE 0 
-    END +
-    CASE 
-        WHEN ABS(t1.PlayLimit - {form_data['play_limit']}) / GREATEST({form_data['play_limit']}, 1) <= 0.3
-        THEN 70 - ABS(t1.PlayLimit - {form_data['play_limit']}) / GREATEST({form_data['play_limit']}, 1) * 20
-        ELSE 0 
-    END +
-    CASE 
-        WHEN ABS(CASE WHEN t2.GemFlag = 1 THEN t2.PointValue ELSE 0 END - {form_data['gem_consumption']}) / GREATEST({form_data['gem_consumption']}, 1) <= 0.3
-        THEN 50 - ABS(CASE WHEN t2.GemFlag = 1 THEN t2.PointValue ELSE 0 END - {form_data['gem_consumption']}) / GREATEST({form_data['gem_consumption']}, 1) * 20
-        ELSE 0 
-    END +
-    CASE 
-        WHEN t1.NewRarity4Flag = {form_data['new_character']} THEN 80
-        ELSE 0 
-    END +
-    CASE 
-        WHEN (t2.PaidPlayCount + t2.NonPaidPlayCount) >= 1000 THEN 30
-        WHEN (t2.PaidPlayCount + t2.NonPaidPlayCount) >= 500 THEN 20
-        WHEN (t2.PaidPlayCount + t2.NonPaidPlayCount) >= 100 THEN 10
-        ELSE 0 
-    END AS similarity_score
-FROM `{GCPConfig.BIGQUERY_TABLE_BASIC_INFO}` AS t1
-INNER JOIN `{GCPConfig.BIGQUERY_TABLE_GEM_PLAY_COUNT}` AS t2 
-    ON t1.mGachaCategoryId = t2.mGachaCategoryId
-INNER JOIN `{GCPConfig.BIGQUERY_TABLE_GROUP_RATE}` AS t3 
-    ON t1.mGachaCategoryId = t3.mGachaCategoryId
-WHERE 
-    CASE 
-        WHEN '{form_data['free_gacha']}' = 'free' THEN (CASE WHEN t2.GemFlag = 1 THEN t2.PointValue ELSE 0 END = 0 AND t2.PointValue = 0)
-        WHEN '{form_data['free_gacha']}' = 'paid' THEN (CASE WHEN t2.GemFlag = 1 THEN t2.PointValue ELSE 0 END > 0 OR t2.PointValue > 0)
-        ELSE TRUE
-    END
-GROUP BY 
-    t1.mGachaCategoryId, t1.GachaName, t1.GachaStartAt, t1.GachaEndAt, t1.PlayLimit, t1.PickUpFlag, t1.NewRarity4Flag, t1.GachaRenzokuCount,
-    t2.GemFlag, t2.PointName, t2.PointValue, t2.TotalGemValue, t2.PaidPlayCount, t2.NonPaidPlayCount,
-    t2.TotalPlayHigh, t2.TotalPlayMiddle, t2.TotalPlayLow, t2.TotalPlayZero
-ORDER BY 
-    similarity_score DESC, 
-    (t2.PaidPlayCount + t2.NonPaidPlayCount) DESC, 
-    t1.GachaStartAt DESC
-LIMIT {form_data['reference_count']}
-```
 
 ## BigQuery関数制約（重要）
 **使用可能な関数のみを使用してください：**
@@ -875,21 +754,8 @@ LIMIT {form_data['reference_count']}
 - **数値関数**: `ABS`, `ROUND`, `CAST`
 - **集約関数**: `GROUP BY`を使用した集約処理
 
-**使用不可の関数:**
-- `BOOL_OR` ❌ (存在しない)
-- `BOOL_AND` ❌ (存在しない)
-- `JSON_EXTRACT_SCALAR` ❌ (ARRAY<STRUCT>型には使用不可)
-
 **重要: SQLクエリのみを出力してください。説明文、コメント、マークダウン記号は一切含めないでください。**
 
-**特に重要な点:**
-- テーブル名は必ず完全修飾名（`rudel-da-training.kensyu_dm.テーブル名`）を使用
-- 短縮名（`テーブル名`のみ）は使用しない
-- プロジェクトID、データセットID、テーブルIDを全て含める
-- **t3テーブルのフレーム情報は必ずGROUP BYで集約して1レコードにまとめること**
-- **回転回数（PaidPlayCount + NonPaidPlayCount）を考慮した類似度計算と並び替えを行うこと**
-- **カラム名は英語のまま（AS句は使用しない）**
-- **カラムの順番は絶対に変更しないこと（1番目から20番目まで指定された順番で出力）**
         """
         
         logger.info("Geminiにクエリ生成を依頼中...")
@@ -1073,44 +939,20 @@ def build_analysis_prompt(form_data: Dict[str, Any], query_data: List[Dict]) -> 
     - 回数制限: {form_data.get('play_limit', '0')}
 
     ## 類似度検索結果（{len(query_data)}件）
-    以下のデータは類似度スコア順にソートされた過去のガチャデータです。
-    similarity_scoreが高いほど、計画中のガチャとの類似度が高いことを示します。
-
-    重み付け基準:
-    1. ピックアップフラグの一致（最重要）
-    2. 回数制限の近似値
-    3. ジェム数の近似値
-    4. 新キャラ含有の一致
-
-    **データ概要（詳細は省略）:**
-    - 最高類似度スコア: {max([item.get('similarity_score', 0) for item in query_data])}
-    - 平均類似度スコア: {sum([item.get('similarity_score', 0) for item in query_data]) / len(query_data):.1f}
-    - 類似度分布: {len([item for item in query_data if item.get('similarity_score', 0) >= 100])}件（高類似度）
+    {f"類似ガチャ{len(query_data)}件を分析" if query_data else "類似ガチャが見つかりませんでした"}
 
     ## 分析依頼
-上記の計画中のガチャ情報と類似度検索結果を基に、以下の形式で分析してください。
-
-**最重要**: 説明文や挨拶文は一切含めず必ず以下のJSON形式で出力してください。説明文、挨拶文、マークダウン記号は一切含めないでください。
-
-```json
-{{
-    "ai_analysis_summary": "計画中のガチャの全体像と主要な洞察を簡潔にまとめた500字以内のサマリー。類似度の高い過去データとの比較、全体的な傾向、主要な成功要因や注意点を含める",
-    "similarity_analysis": "最も類似度の高いガチャとの比較、計画中のガチャの特徴と過去データの傾向分析、類似度スコアの分布から見る計画の妥当性を150字以内で説明",
-    "performance_prediction": "類似ガチャの課金回転数から予想される収益性、ジェム消費パターンの分析、プレイヤー層別の反応予測を150字以内で説明",
-    "risk_factors": "類似ガチャで見られた問題点や低パフォーマンス要因、新キャラ含有による影響度分析、回数制限設定による収益への影響を150字以内で説明",
-    "recommendations": "類似度の高いガチャの成功要因を踏まえた具体的提案、ジェム数や回数制限の最適化案、想定される課題への対策を150字以内で説明"
-}}
-```
+上記の計画中のガチャ情報と類似度検索結果を基に、500字以内で分析してください。
 
 **重要**: 
-- 必ず上記のJSON形式で出力してください
-- マークダウンのコードブロック記号（```json```）は含めないでください（重要）
-- 各セクションは指定された文字数制限を厳守してください
-- 説明文、挨拶文、マークダウン記号（---）は一切含めないでください
+- 計画中のガチャの全体像と主要な洞察を簡潔にまとめてください
+- 類似度の高い過去データとの比較、全体的な傾向、主要な成功要因や注意点を含めてください
 - 分析結果は日本語で、運営チームが意思決定に活用できる具体的で実用的な内容で回答してください
 - 数値データがある場合は具体的に言及してください
-- JSONの構文エラーがないよう、適切にエスケープしてください
-- 純粋なJSONオブジェクトのみを出力してください
+- 500字以内で簡潔にまとめてください
+- マークダウン記号は一切含めず、挨拶文も無しで本文のみで返してください（最重要）
+
+
     """
     
     return prompt
