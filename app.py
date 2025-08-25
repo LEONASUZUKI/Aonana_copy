@@ -140,16 +140,23 @@ def show_results():
 
 @app.route('/results/<report_id>')
 def show_report_results(report_id):
-    """特定のレポートIDの結果表示ページ"""
+    """特定のレポートIDの結果表示ページ（JSONファイルから読み込み）"""
     try:
-        # 保存されたレポートから該当するものを取得
-        reports = session.get('saved_reports', [])
+        import json
+        import os
+        
+        # JSONファイルから保存されたレポートを取得
+        reports_file = 'saved_reports/reports.json'
         target_report = None
         
-        for report in reports:
-            if report.get('id') == report_id:
-                target_report = report
-                break
+        if os.path.exists(reports_file):
+            with open(reports_file, 'r', encoding='utf-8') as f:
+                reports = json.load(f)
+                
+            for report in reports:
+                if report.get('id') == report_id:
+                    target_report = report
+                    break
         
         if not target_report:
             # レポートが見つからない場合はエラーページにリダイレクト
@@ -165,7 +172,8 @@ def show_report_results(report_id):
             'form_data': target_report.get('form_data', {}),
             'timestamp': target_report.get('timestamp'),
             'report_id': report_id,
-            'report_name': target_report.get('name')
+            'report_name': target_report.get('name'),
+            'ai_analysis': target_report.get('ai_analysis', '')  # AI分析サマリーを追加
         }
         
         return render_template('results.html', 
@@ -187,9 +195,19 @@ def show_history():
 
 @app.route('/get_reports')
 def get_reports():
-    """保存されたレポート一覧を取得"""
+    """保存されたレポート一覧を取得（JSONファイルから）"""
     try:
-        reports = session.get('saved_reports', [])
+        import json
+        import os
+        
+        # JSONファイルからレポートを読み込み
+        reports_file = 'saved_reports/reports.json'
+        if os.path.exists(reports_file):
+            with open(reports_file, 'r', encoding='utf-8') as f:
+                reports = json.load(f)
+        else:
+            reports = []
+        
         # 日付順でソート（新しい順）
         reports.sort(key=lambda x: x.get('saved_at', ''), reverse=True)
         
@@ -240,9 +258,12 @@ def delete_report(report_id):
 
 @app.route('/save_report', methods=['POST'])
 def save_report():
-    """レポート保存エンドポイント（テスト用）"""
+    """レポート保存エンドポイント（AI分析サマリーをJSONファイルに保存）"""
     try:
         import uuid
+        import json
+        import os
+        
         # リクエストデータの取得
         report_data = request.get_json()
         
@@ -252,17 +273,40 @@ def save_report():
                 'error': 'レポート名が指定されていません'
             }), 400
         
-        # 保存データの検証
+        # AI分析サマリーの取得
+        ai_analysis = report_data.get('aiAnalysis', '')
+        if not ai_analysis:
+            return jsonify({
+                'success': False,
+                'error': 'AI分析サマリーが見つかりません'
+            }), 400
+        
+        # 保存データの作成
         validated_data = {
             'id': generate_report_id(),
             'name': report_data['name'][:50],  # 最大50文字
             'timestamp': report_data.get('timestamp', datetime.now().isoformat()),
             'form_data': report_data.get('formData'),
-            'error_info': report_data.get('errorInfo', {}),
+            'ai_analysis': ai_analysis,  # AI分析サマリーを保存
             'saved_at': datetime.now().isoformat()
         }
         
-        # レポートを保存（ここでは簡単にセッションに保存）
+        # JSONファイルから既存レポートを読み込み
+        reports_file = 'saved_reports/reports.json'
+        if os.path.exists(reports_file):
+            with open(reports_file, 'r', encoding='utf-8') as f:
+                existing_reports = json.load(f)
+        else:
+            existing_reports = []
+        
+        # 新しいレポートを追加
+        existing_reports.append(validated_data)
+        
+        # JSONファイルに保存
+        with open(reports_file, 'w', encoding='utf-8') as f:
+            json.dump(existing_reports, f, ensure_ascii=False, indent=2)
+        
+        # セッションにも保存（互換性のため）
         if 'saved_reports' not in session:
             session['saved_reports'] = []
         

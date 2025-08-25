@@ -311,15 +311,21 @@
                 return;
             }
 
+            // AI分析サマリーを取得
+            const aiAnalysisElement = document.querySelector('.gemini-analysis-result .analysis-text');
+            const aiAnalysis = aiAnalysisElement ? aiAnalysisElement.textContent.trim() : '';
+            
+            if (!aiAnalysis) {
+                alert('AI分析サマリーが見つかりません。分析結果が表示されている状態で保存してください。');
+                return;
+            }
+
             // 保存するデータを収集
             const reportData = {
                 name: reportName,
                 timestamp: new Date().toISOString(),
                 formData: window.serverData ? window.serverData.formData : null,
-                errorInfo: {
-                    hasError: !!document.getElementById('errorState').style.display === 'flex',
-                    errorMessage: window.serverData ? window.serverData.errorMessage : null
-                }
+                aiAnalysis: aiAnalysis  // AI分析サマリーを追加
             };
 
             // ローカルストレージからフォームデータを取得（フォールバック）
@@ -602,6 +608,11 @@
                     displayFormData(reportData.form_data);
                 }
                 
+                // 保存されたAI分析サマリーを表示
+                if (reportData.ai_analysis) {
+                    displaySavedAiAnalysis(reportData.ai_analysis);
+                }
+                
                 // レポート情報を表示
                 displayReportInfo(reportData);
             }
@@ -871,6 +882,39 @@
             }
         }
         
+        // 保存されたAI分析サマリーを表示
+        function displaySavedAiAnalysis(aiAnalysis) {
+            try {
+                const summaryPlaceholder = document.getElementById('summaryPlaceholder');
+                if (summaryPlaceholder && aiAnalysis) {
+                    // プレースホルダーを非表示にして分析結果を表示
+                    summaryPlaceholder.style.display = 'none';
+                    
+                    // 分析結果のHTMLを作成
+                    const analysisHTML = 
+                        '<div class="gemini-analysis-result">' +
+                            '<div class="analysis-header">' +
+                                '<div class="gemini-icon">🤖</div>' +
+                                '<div class="analysis-title">' +
+                                    '<h4>Gemini 2.5 Pro による分析結果</h4>' +
+                                '</div>' +
+                            '</div>' +
+                            '<div class="analysis-content">' +
+                                '<div class="analysis-text">' + aiAnalysis + '</div>' +
+                            '</div>' +
+                        '</div>';
+                    
+                    // 分析結果を挿入
+                    summaryPlaceholder.insertAdjacentHTML('afterend', analysisHTML);
+                    
+                    // エラー状態を非表示
+                    hideAllErrors();
+                }
+            } catch (error) {
+                console.error('保存されたAI分析サマリーの表示でエラーが発生しました:', error);
+            }
+        }
+
         // 分析結果データの確認
         function checkAnalysisResults() {
             try {
