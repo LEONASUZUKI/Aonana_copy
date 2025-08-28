@@ -794,6 +794,13 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 - **数値関数**: `ABS`, `ROUND`, `CAST`
 - **集約関数**: `GROUP BY`を使用した集約処理
 
+## STRING_AGG使用時の重要な制約
+**DISTINCTとORDER BYを同時に使用する場合：**
+- ❌ 間違い: `STRING_AGG(DISTINCT カラムA, ', ' ORDER BY カラムB)`
+- ✅ 正しい: `STRING_AGG(DISTINCT カラムA, ', ' ORDER BY カラムA)`
+- ✅ 正しい: `STRING_AGG(カラムA, ', ' ORDER BY カラムB)` (DISTINCTなし)
+- **DISTINCTを使用する場合、ORDER BYで指定できるのはDISTINCTの対象カラムのみ**
+
 **重要: SQLクエリのみを出力してください。説明文、コメント、マークダウン記号は一切含めないでください。**
 
         """

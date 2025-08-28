@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ガチャ分析レポート作成</title>
     <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
 </head>
 <body>
     <!-- ヘッダー -->
@@ -284,6 +285,15 @@
         </div>
     </div>
 
+    <!-- 分析中スピナーオーバーレイ -->
+    <div id="loadingOverlay" class="loading-overlay" style="display: none;">
+        <div class="loading-content">
+            <div id="lottieSpinner" class="lottie-spinner"></div>
+            <h3>分析中...</h3>
+            <p>過去のガチャデータを分析しています。<br>しばらくお待ちください。</p>
+        </div>
+    </div>
+
     <!-- Custom JS -->
     <script>
                  // ハンバーガーメニューの制御
@@ -386,6 +396,9 @@
             submitButton.disabled = true;
             submitButton.textContent = '分析中...';
 
+            // スピナーを表示
+            showLoadingSpinner();
+
             // フォームデータを収集
             const formData = {
                 pickup_gacha: document.getElementById('pickup_gacha').value,
@@ -433,11 +446,49 @@
                 alert('通信エラーが発生しました。');
             })
             .finally(() => {
+                // スピナーを非表示
+                hideLoadingSpinner();
+                
                 // ボタンを復元
                 submitButton.disabled = false;
                 submitButton.textContent = '分析レポート作成';
             });
         });
+
+        // Lottieアニメーション変数
+        let lottieAnimation = null;
+
+        // スピナーを表示
+        function showLoadingSpinner() {
+            const overlay = document.getElementById('loadingOverlay');
+            const spinnerContainer = document.getElementById('lottieSpinner');
+            
+            // オーバーレイを表示
+            overlay.style.display = 'flex';
+            
+            // Lottieアニメーションを初期化
+            lottieAnimation = lottie.loadAnimation({
+                container: spinnerContainer,
+                renderer: 'svg',
+                loop: true,
+                autoplay: true,
+                path: '/static/js/spinner.json'
+            });
+        }
+
+        // スピナーを非表示
+        function hideLoadingSpinner() {
+            const overlay = document.getElementById('loadingOverlay');
+            
+            // アニメーションを停止・破棄
+            if (lottieAnimation) {
+                lottieAnimation.destroy();
+                lottieAnimation = null;
+            }
+            
+            // オーバーレイを非表示
+            overlay.style.display = 'none';
+        }
 
         // ハンバーガーメニューの制御
         function toggleMenu() {
