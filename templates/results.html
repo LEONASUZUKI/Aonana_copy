@@ -38,6 +38,9 @@
                     <button class="action-button secondary" onclick="goBack()">
                         ← インプット画面に戻る
                     </button>
+                    <button class="action-button reanalyze-btn" onclick="reanalyzeWithSameConditions()" id="reanalyzeBtn" style="display: none;">
+                        🔄 同じ条件で再分析
+                    </button>
                     <button class="action-button save-btn" onclick="saveReport()">
                         レポートを保存
                     </button>
@@ -114,7 +117,7 @@
             </div>
 
             <!-- 類似ガチャデータ -->
-            <div class="results-section">
+            <div class="results-section" id="similarGachaDataSection">
                 <div class="section-title">類似ガチャデータ</div>
                 <div class="data-table-card">
                     <div class="table-controls">
@@ -122,7 +125,7 @@
                             <span class="results-count">取得件数: <strong class="placeholder-value">-</strong>件</span>
                         </div>
                         <div class="table-actions">
-                            <button class="control-btn">CSVダウンロード</button>
+                            <button class="control-btn" onclick="downloadCSV()" id="csvDownloadBtn" style="display: none;">CSVダウンロード</button>
                             <button class="control-btn">表示設定</button>
                         </div>
                     </div>
@@ -172,36 +175,7 @@
                 </div>
             </div>
 
-            <!-- 詳細分析 -->
-            <div class="results-section">
-                <div class="section-title">詳細分析</div>
-                <div class="analysis-details-grid">
-                    <div class="analysis-card">
-                        <h4>類似度分析</h4>
-                        <div class="analysis-placeholder">
-                            <p>計画中のガチャと過去のガチャの類似点・相違点を分析</p>
-                        </div>
-                    </div>
-                    <div class="analysis-card">
-                        <h4>パフォーマンス予測</h4>
-                        <div class="analysis-placeholder">
-                            <p>過去データから予想される回転数や収益性を分析</p>
-                        </div>
-                    </div>
-                    <div class="analysis-card">
-                        <h4>リスク要因</h4>
-                        <div class="analysis-placeholder">
-                            <p>注意すべき点や改善提案を分析</p>
-                        </div>
-                    </div>
-                    <div class="analysis-card">
-                        <h4>推奨事項</h4>
-                        <div class="analysis-placeholder">
-                            <p>運営への具体的な提案を生成</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
+
 
         </div>
     </div>
@@ -254,6 +228,36 @@
 
     <!-- JavaScript -->
     <script>
+        // カラム名を日本語に変換する関数
+        function getJapaneseColumnName(columnName) {
+            const columnNameMap = {
+                'GachaName': 'ガチャ名',
+                'GachaStartAt': '開始日',
+                'GachaEndAt': '終了日',
+                'PlayLimit': '回数制限',
+                'PickUpFlag': 'ピックアップフラグ',
+                'NewRarity4Flag': '新キャラ含有',
+                'GachaRenzokuCount': 'ガチャの連続数',
+                'GemFlag': 'ジェムフラグ',
+                'PointName': '消費素材名',
+                'PointValue': '消費ジェム・ポイント数',
+                'PaidPlayCount': '1日の平均回転数（課金者）',
+                'NonPaidPlayCount': '1日の平均回転数（無課金者）',
+                'TotalGemValue': '日平均ジェム売上数',
+                'TotalPlayHigh': '課金者層割合',
+                'TotalPlayMiddle': '中課金者層割合',
+                'TotalPlayLow': '低課金者層割合',
+                'TotalPlayZero': '無課金者層割合',
+                'FrameId': 'フレーム名',
+                'FrameRate': 'フレーム総合排出率',
+                'FrameCount': 'フレーム内アイテム・キャラ数',
+                'FramePickUpLimit': 'ピックアップ選択上限数',
+                'similarity_score': '類似度スコア'
+            };
+            
+            return columnNameMap[columnName] || columnName;
+        }
+
         // ハンバーガーメニューの制御
         function toggleMenu() {
             const dropdown = document.getElementById('menuDropdown');
@@ -288,6 +292,70 @@
             window.location.href = '/';
         }
 
+        // 同じ条件で再分析
+        function reanalyzeWithSameConditions() {
+            try {
+                // 保存されたレポートデータから入力条件を取得
+                if (!window.serverData || !window.serverData.reportData || !window.serverData.reportData.form_data) {
+                    alert('再分析に必要な条件データが見つかりません。');
+                    return;
+                }
+
+                const formData = window.serverData.reportData.form_data;
+                
+                // 全カラムを選択するように修正
+                const allColumns = [
+                    'GachaName', 'GachaStartAt', 'GachaEndAt', 'PlayLimit', 'PickUpFlag', 'NewRarity4Flag', 'GachaRenzokuCount',
+                    'GemFlag', 'PointName', 'PointValue', 'GemValue', 'TotalGemValue', 'PaidPlayCount', 'NonPaidPlayCount',
+                    'TotalPlayHigh', 'TotalPlayMiddle', 'TotalPlayLow', 'TotalPlayZero',
+                    'GroupedGroupName', 'GroupName', 'FrameId', 'FrameRate', 'FrameCount', 'FramePickUpLimit'
+                ];
+                
+                // 再分析用のフォームデータを作成
+                const reanalysisData = {
+                    ...formData,
+                    columns: allColumns  // 全カラムを指定
+                };
+
+                console.log('再分析開始:', reanalysisData);
+
+                // 分析リクエストを送信
+                fetch('/analyze', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(reanalysisData)
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        // 分析結果をローカルストレージに保存
+                        localStorage.setItem('lastAnalysisData', JSON.stringify(data.analysis_data));
+                        
+                        // 結果画面にリダイレクト
+                        window.location.href = '/results';
+                    } else {
+                        if (data.redirect) {
+                            // エラー情報を保存してリダイレクト
+                            localStorage.setItem('lastErrorMessage', data.error);
+                            window.location.href = data.redirect;
+                        } else {
+                            alert('再分析中にエラーが発生しました: ' + data.error);
+                        }
+                    }
+                })
+                .catch(error => {
+                    console.error('再分析エラー:', error);
+                    alert('再分析中にエラーが発生しました。');
+                });
+
+            } catch (error) {
+                console.error('再分析処理エラー:', error);
+                alert('再分析処理中にエラーが発生しました。');
+            }
+        }
+
         function saveReport() {
             // デフォルトのレポート名を生成
             const now = new Date();
@@ -310,15 +378,24 @@
                 return;
             }
 
+            // AI分析サマリーを取得
+            const aiAnalysisElement = document.querySelector('.gemini-analysis-result .analysis-text');
+            const aiAnalysis = aiAnalysisElement ? aiAnalysisElement.textContent.trim() : '';
+            
+            if (!aiAnalysis) {
+                alert('AI分析サマリーが見つかりません。分析結果が表示されている状態で保存してください。');
+                return;
+            }
+
+            // 現在表示されている入力条件を取得
+            const currentFormData = getCurrentFormData();
+            
             // 保存するデータを収集
             const reportData = {
                 name: reportName,
                 timestamp: new Date().toISOString(),
-                formData: window.serverData ? window.serverData.formData : null,
-                errorInfo: {
-                    hasError: !!document.getElementById('errorState').style.display === 'flex',
-                    errorMessage: window.serverData ? window.serverData.errorMessage : null
-                }
+                formData: currentFormData,
+                aiAnalysis: aiAnalysis  // AI分析サマリーを追加
             };
 
             // ローカルストレージからフォームデータを取得（フォールバック）
@@ -447,6 +524,58 @@
             document.getElementById('aiErrorState').style.display = 'none';
             document.getElementById('summaryPlaceholder').style.display = 'flex';
             alert('AI分析を再実行します...');
+        }
+
+        // 現在表示されている入力条件を取得
+        function getCurrentFormData() {
+            try {
+                const conditionItems = document.querySelectorAll('.condition-item');
+                if (conditionItems.length === 0) return null;
+                
+                const formData = {};
+                
+                // ピックアップ
+                const pickupValue = conditionItems[0]?.querySelector('.condition-value')?.textContent?.trim();
+                const pickupMap = {'あり': '1', 'なし': '0', '未定': '-1'};
+                formData.pickup_gacha = pickupMap[pickupValue] || pickupValue;
+                
+                // 新キャラ
+                const newCharValue = conditionItems[1]?.querySelector('.condition-value')?.textContent?.trim();
+                const newCharMap = {'あり': '1', 'なし': '0'};
+                formData.new_character = newCharMap[newCharValue] || newCharValue;
+                
+                // 無料ガチャ有無
+                const freeGachaValue = conditionItems[2]?.querySelector('.condition-value')?.textContent?.trim();
+                const freeGachaMap = {'無料': 'free', '有料': 'paid', '未定': 'undecided'};
+                formData.free_gacha = freeGachaMap[freeGachaValue] || freeGachaValue;
+                
+                // 消費ジェム数
+                const gemValue = conditionItems[3]?.querySelector('.condition-value')?.textContent?.replace('ジェム', '').trim();
+                formData.gem_consumption = gemValue !== '-' ? gemValue : '0';
+                
+                // 消費チケット数
+                const ticketValue = conditionItems[4]?.querySelector('.condition-value')?.textContent?.replace('チケット', '').trim();
+                formData.ticket_consumption = ticketValue !== '-' ? ticketValue : '0';
+                
+                // 回数制限
+                const playLimitValue = conditionItems[5]?.querySelector('.condition-value')?.textContent?.trim();
+                formData.play_limit = playLimitValue === '制限なし' ? '0' : playLimitValue.replace('回', '');
+                
+                // 参考ガチャ個数
+                const refCountValue = conditionItems[6]?.querySelector('.condition-value')?.textContent?.replace('件', '').trim();
+                formData.reference_count = refCountValue !== '-' ? refCountValue : '5';
+                
+                // 表示カラム（簡易的に項目数のみ保存）
+                const columnValue = conditionItems[7]?.querySelector('.condition-value')?.textContent?.trim();
+                formData.columns = []; // 実際のカラム名は復元困難なので空配列
+                
+                console.log('現在の入力条件を取得:', formData);
+                return formData;
+                
+            } catch (error) {
+                console.error('入力条件の取得でエラーが発生しました:', error);
+                return null;
+            }
         }
 
         // 入力条件を画面に表示
@@ -599,6 +728,23 @@
                 // 入力条件を表示
                 if (reportData.form_data) {
                     displayFormData(reportData.form_data);
+                    
+                    // 再分析ボタンを表示
+                    const reanalyzeBtn = document.getElementById('reanalyzeBtn');
+                    if (reanalyzeBtn) {
+                        reanalyzeBtn.style.display = 'inline-block';
+                    }
+                }
+                
+                // 保存されたAI分析サマリーを表示
+                if (reportData.ai_analysis) {
+                    displaySavedAiAnalysis(reportData.ai_analysis);
+                }
+                
+                // 類似ガチャデータセクションを非表示にする
+                const similarGachaSection = document.getElementById('similarGachaDataSection');
+                if (similarGachaSection) {
+                    similarGachaSection.style.display = 'none';
                 }
                 
                 // レポート情報を表示
@@ -633,11 +779,284 @@
             resultsContainer.insertBefore(reportInfo, firstSection);
         }
         
+        // 分析結果を表示
+        function displayAnalysisResults(analysisData) {
+            try {
+                console.log('分析結果を表示中:', analysisData);
+                
+                // Gemini分析結果の表示
+                if (analysisData.analysis) {
+                    displayGeminiAnalysis(analysisData.analysis);
+                }
+                
+                // 類似ガチャデータの表示
+                if (analysisData.query_result) {
+                    displaySimilarGachaData(analysisData.query_result);
+                }
+                
+                // 取得件数の表示
+                if (analysisData.result_count !== undefined) {
+                    const resultsCount = document.querySelector('.results-count strong');
+                    if (resultsCount) {
+                        resultsCount.textContent = analysisData.result_count;
+                    }
+                }
+                
+
+                
+            } catch (error) {
+                console.error('分析結果の表示でエラーが発生しました:', error);
+            }
+        }
+        
+        // Gemini分析結果を表示
+        function displayGeminiAnalysis(analysis) {
+            try {
+                const summaryPlaceholder = document.getElementById('summaryPlaceholder');
+                if (summaryPlaceholder && analysis) {
+                    // プレースホルダーを非表示にして分析結果を表示
+                    summaryPlaceholder.style.display = 'none';
+                    
+                    // 分析テキストからAI分析サマリー部分のみを抽出
+                    const summaryContent = extractSummaryContent(analysis.toString());
+                    
+                    // 分析結果のHTMLを作成（ヘッダーなし、AI分析サマリーのみ）
+                    const analysisHTML = 
+                        '<div class="gemini-analysis-result">' +
+                            '<div class="analysis-content">' +
+                                '<div class="analysis-text">' + summaryContent + '</div>' +
+                            '</div>' +
+                        '</div>';
+                    
+                    // 分析結果を挿入
+                    summaryPlaceholder.insertAdjacentHTML('afterend', analysisHTML);
+                }
+            } catch (error) {
+                console.error('Gemini分析結果の表示でエラーが発生しました:', error);
+            }
+        }
+        
+        // AI分析サマリーの内容を抽出
+        function extractSummaryContent(text) {
+            try {
+                const startMarker = '### **AI分析サマリー（500字以内）**';
+                const endMarker = '### **詳細分析（各150字以内）**';
+                
+                const startIndex = text.indexOf(startMarker);
+                if (startIndex === -1) return text; // マーカーが見つからない場合は全体を返す
+                
+                const startContentIndex = startIndex + startMarker.length;
+                const endIndex = text.indexOf(endMarker, startContentIndex);
+                
+                if (endIndex === -1) {
+                    // 終了マーカーが見つからない場合は、開始マーカー以降の全体を返す
+                    return text.substring(startContentIndex).trim();
+                }
+                
+                let content = text.substring(startContentIndex, endIndex).trim();
+                
+                // 不要な文字を除去
+                content = content.replace(/^[:：\s\n]+/, '').replace(/[\s\n]+$/, '');
+                
+                return content;
+            } catch (error) {
+                console.error('AI分析サマリーの抽出でエラーが発生しました:', error);
+                return text; // エラー時は元のテキストを返す
+            }
+        }
+        
+        // 類似ガチャデータを表示
+        function displaySimilarGachaData(data) {
+            try {
+                const tablePlaceholder = document.getElementById('normalPlaceholder');
+                if (tablePlaceholder && data && data.length > 0) {
+                    // プレースホルダーを非表示
+                    tablePlaceholder.style.display = 'none';
+                    
+                    // テーブルのHTMLを作成
+                    let tableHTML = `
+                        <div class="data-table">
+                            <table class="gacha-table">
+                                <thead>
+                                    <tr>
+                    `;
+                    
+                    // ヘッダー行を作成（最初のデータからカラム名を取得）
+                    const columns = Object.keys(data[0]);
+                    columns.forEach(column => {
+                        // カラム名を日本語に変換
+                        const japaneseColumnName = getJapaneseColumnName(column);
+                        tableHTML += `<th>${japaneseColumnName}</th>`;
+                    });
+                    tableHTML += '</tr></thead><tbody>';
+                    
+                    // データ行を作成
+                    data.forEach(row => {
+                        tableHTML += '<tr>';
+                        columns.forEach(column => {
+                            let cellValue = row[column];
+                            
+                            // 配列やオブジェクトの場合は適切に表示
+                            if (Array.isArray(cellValue)) {
+                                cellValue = cellValue.map(item => {
+                                    if (typeof item === 'object') {
+                                        return Object.entries(item)
+                                            .map(([key, value]) => `${key}: ${value}`)
+                                            .join(', ');
+                                    }
+                                    return item;
+                                }).join(' | ');
+                            } else if (typeof cellValue === 'object' && cellValue !== null) {
+                                cellValue = Object.entries(cellValue)
+                                    .map(([key, value]) => `${key}: ${value}`)
+                                    .join(', ');
+                            }
+                            
+                            tableHTML += `<td>${cellValue || '-'}</td>`;
+                        });
+                        tableHTML += '</tr>';
+                    });
+                    
+                    tableHTML += '</tbody></table></div>';
+                    
+                    // テーブルを挿入
+                    tablePlaceholder.insertAdjacentHTML('afterend', tableHTML);
+                    
+                    // CSVダウンロードボタンを表示
+                    const csvDownloadBtn = document.getElementById('csvDownloadBtn');
+                    if (csvDownloadBtn) {
+                        csvDownloadBtn.style.display = 'inline-block';
+                    }
+                }
+            } catch (error) {
+                console.error('類似ガチャデータの表示でエラーが発生しました:', error);
+            }
+        }
+        
         // ページ読み込み時にエラー状態とレポートデータをチェック
         document.addEventListener('DOMContentLoaded', function() {
             handleServerError();
             handleReportData();
+            
+            // 分析結果データの確認
+            checkAnalysisResults();
         });
+        
+
+        
+
+                
+
+
+        
+        // CSVダウンロード機能
+        function downloadCSV() {
+            try {
+                // テーブルからデータを取得
+                const table = document.querySelector('.gacha-table');
+                if (!table) {
+                    console.error('テーブルが見つかりません');
+                    return;
+                }
+                
+                // ヘッダー行を取得
+                const headers = [];
+                const headerRow = table.querySelector('thead tr');
+                if (headerRow) {
+                    headerRow.querySelectorAll('th').forEach(th => {
+                        headers.push(th.textContent.trim());
+                    });
+                }
+                
+                // データ行を取得
+                const rows = [];
+                const dataRows = table.querySelectorAll('tbody tr');
+                dataRows.forEach(row => {
+                    const rowData = [];
+                    row.querySelectorAll('td').forEach(td => {
+                        rowData.push(td.textContent.trim());
+                    });
+                    rows.push(rowData);
+                });
+                
+                // CSVデータを構築
+                let csvContent = headers.join(',') + '\n';
+                rows.forEach(row => {
+                    csvContent += row.join(',') + '\n';
+                });
+                
+                // ファイル名を生成
+                const now = new Date();
+                const fileName = `gacha_analysis_${now.getFullYear()}${(now.getMonth()+1).toString().padStart(2,'0')}${now.getDate().toString().padStart(2,'0')}_${now.getHours().toString().padStart(2,'0')}${now.getMinutes().toString().padStart(2,'0')}.csv`;
+                
+                // ダウンロード処理
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const link = document.createElement('a');
+                if (link.download !== undefined) {
+                    const url = URL.createObjectURL(blob);
+                    link.setAttribute('href', url);
+                    link.setAttribute('download', fileName);
+                    link.style.visibility = 'hidden';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                }
+                
+                console.log('CSVダウンロードが完了しました');
+                
+            } catch (error) {
+                console.error('CSVダウンロードでエラーが発生しました:', error);
+                alert('CSVダウンロードに失敗しました');
+            }
+        }
+        
+        // 保存されたAI分析サマリーを表示
+        function displaySavedAiAnalysis(aiAnalysis) {
+            try {
+                const summaryPlaceholder = document.getElementById('summaryPlaceholder');
+                if (summaryPlaceholder && aiAnalysis) {
+                    // プレースホルダーを非表示にして分析結果を表示
+                    summaryPlaceholder.style.display = 'none';
+                    
+                    // 分析結果のHTMLを作成（ヘッダーなし、AI分析サマリーのみ）
+                    const analysisHTML = 
+                        '<div class="gemini-analysis-result">' +
+                            '<div class="analysis-content">' +
+                                '<div class="analysis-text">' + aiAnalysis + '</div>' +
+                            '</div>' +
+                        '</div>';
+                    
+                    // 分析結果を挿入
+                    summaryPlaceholder.insertAdjacentHTML('afterend', analysisHTML);
+                    
+                    // エラー状態を非表示
+                    hideAllErrors();
+                }
+            } catch (error) {
+                console.error('保存されたAI分析サマリーの表示でエラーが発生しました:', error);
+            }
+        }
+
+        // 分析結果データの確認
+        function checkAnalysisResults() {
+            try {
+                // ローカルストレージから分析結果を取得
+                const savedAnalysisData = localStorage.getItem('lastAnalysisData');
+                if (savedAnalysisData) {
+                    const analysisData = JSON.parse(savedAnalysisData);
+                    
+                    // 分析結果が正常に存在する場合はエラー状態を非表示
+                    if (analysisData && (analysisData.analysis || analysisData.query_result)) {
+                        hideAllErrors();
+                    }
+                    
+                    displayAnalysisResults(analysisData);
+                    localStorage.removeItem('lastAnalysisData'); // 使用後は削除
+                }
+            } catch (error) {
+                console.error('分析結果データの確認でエラーが発生しました:', error);
+            }
+        }
     </script>
 </body>
-</html> 
+</html> </html>

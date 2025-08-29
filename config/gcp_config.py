@@ -16,9 +16,13 @@ class GCPConfig:
     CREDENTIALS_PATH = os.getenv('GOOGLE_APPLICATION_CREDENTIALS')
     
     # BigQuery設定
-    BIGQUERY_DATASET_ID = os.getenv('BIGQUERY_DATASET_ID', 'bluelock_pwc_data')
-    BIGQUERY_TABLE_ID = os.getenv('BIGQUERY_TABLE_ID', 'gacha_history')
-    BIGQUERY_LOCATION = os.getenv('BIGQUERY_LOCATION', 'us-central1')
+    BIGQUERY_DATASET_ID = os.getenv('BIGQUERY_DATASET_ID', 'kensyu_dm')
+    BIGQUERY_LOCATION = os.getenv('BIGQUERY_LOCATION', 'US')
+    
+    # テーブル設定
+    BIGQUERY_TABLE_BASIC_INFO = os.getenv('BIGQUERY_TABLE_BASIC_INFO', 'gacha_basic_info')
+    BIGQUERY_TABLE_GEM_PLAY_COUNT = os.getenv('BIGQUERY_TABLE_GEM_PLAY_COUNT', 'gacha_gem_play_count')
+    BIGQUERY_TABLE_GROUP_RATE = os.getenv('BIGQUERY_TABLE_GROUP_RATE', 'gacha_group_rate')
     
     # Vertex AI (Gemini)設定
     VERTEX_AI_MODEL = os.getenv('VERTEX_AI_MODEL', 'gemini-2.5-pro')

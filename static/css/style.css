@@ -691,6 +691,16 @@ body {
     background: #A5B247;
 }
 
+.action-button.reanalyze-btn {
+    background: #007ACC;
+    width: auto;
+    margin: 0;
+}
+
+.action-button.reanalyze-btn:hover {
+    background: #005A9F;
+}
+
 .results-section {
     margin-bottom: 3rem;
 }
@@ -698,8 +708,6 @@ body {
 /* 分析サマリーカード */
 .analysis-summary-card {
     background: var(--white);
-    border: 1px solid var(--border-color);
-    border-radius: var(--border-radius);
     padding: 2rem;
     margin-bottom: 1.5rem;
 }
@@ -812,38 +820,101 @@ body {
     gap: 1rem;
 }
 
-/* 詳細分析グリッド */
-.analysis-details-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    gap: 1.5rem;
+
+
+
+
+/* データテーブルの横スクロール対応 */
+.data-table {
+    width: 100%;
+    overflow-x: auto;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
-.analysis-card {
+.gacha-table {
+    width: 100%;
+    min-width: 800px; /* 最小幅を設定 */
+    border-collapse: collapse;
+    background: white;
+}
+
+.gacha-table th,
+.gacha-table td {
+    padding: 12px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--border-color);
+    white-space: nowrap; /* テキストの折り返しを防ぐ */
+}
+
+.gacha-table th {
+    background: var(--light-bg);
+    font-weight: 600;
+    color: var(--text-dark);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+.gacha-table td {
+    color: var(--text-dark);
+    font-size: 0.9rem;
+}
+
+.gacha-table tbody tr:hover {
+    background: var(--light-bg);
+}
+
+/* スクロールバーのスタイリング */
+.data-table::-webkit-scrollbar {
+    height: 8px;
+}
+
+.data-table::-webkit-scrollbar-track {
+    background: var(--light-bg);
+    border-radius: 4px;
+}
+
+.data-table::-webkit-scrollbar-thumb {
+    background: var(--secondary-color);
+    border-radius: 4px;
+}
+
+.data-table::-webkit-scrollbar-thumb:hover {
+    background: #A5B247;
+}
+
+/* Gemini分析結果 */
+.gemini-analysis-result {
     background: var(--white);
     border: 1px solid var(--border-color);
     border-radius: var(--border-radius);
     padding: 1.5rem;
-    transition: all 0.3s ease;
 }
 
-.analysis-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-}
-
-.analysis-card h4 {
-    color: var(--text-dark);
+.analysis-header {
+    display: flex;
+    align-items: center;
     margin-bottom: 1rem;
+}
+
+.gemini-icon {
+    font-size: 1.5rem;
+    margin-right: 1rem;
+}
+
+.analysis-title h4 {
+    margin: 0;
+    color: var(--text-dark);
     font-size: 1.1rem;
     font-weight: 600;
-    border-bottom: 2px solid var(--secondary-color);
-    padding-bottom: 0.5rem;
 }
 
-.analysis-placeholder {
-    color: var(--text-light);
+.analysis-text {
+    color: var(--text-dark);
+    font-size: 0.9rem;
     line-height: 1.6;
+    text-align: justify;
 }
 
 /* エラー状態のスタイル */
@@ -1225,9 +1296,7 @@ body {
         justify-content: center;
     }
     
-    .analysis-details-grid {
-        grid-template-columns: 1fr;
-    }
+
     
     .history-container {
         margin: 1rem auto;
@@ -1245,7 +1314,7 @@ body {
     }
     
     .report-detail-content {
-        width: 95%;
+        width: 100%;
         margin: 1rem;
     }
     
@@ -1407,6 +1476,43 @@ body {
         transform: translateX(0);
         opacity: 1;
     }
+}
+
+/* ローディングスピナー */
+.loading-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.8);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 9999;
+}
+
+.loading-content {
+    text-align: center;
+    color: var(--white);
+}
+
+.lottie-spinner {
+    width: 120px;
+    height: 120px;
+    margin: 0 auto 1rem;
+}
+
+.loading-content h3 {
+    font-size: 1.5rem;
+    margin-bottom: 0.5rem;
+    color: var(--white);
+}
+
+.loading-content p {
+    font-size: 1rem;
+    color: rgba(255, 255, 255, 0.8);
+    line-height: 1.5;
 }
 
 /* モーダルのレスポンシブ対応 */

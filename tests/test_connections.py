@@ -37,15 +37,15 @@ class TestConnections:
             config = GCPConfig()
             assert config.PROJECT_ID == 'rudel-da-training'
             assert config.BIGQUERY_LOCATION == 'us-central1'
-            assert config.BIGQUERY_DATASET_ID == 'bluelock_pwc_data'
-            assert config.BIGQUERY_TABLE_ID == 'gacha_history'
+            assert config.BIGQUERY_DATASET_ID == 'kensyu_dm'
+            assert config.BIGQUERY_TABLE_ID == 'gacha_basic_info'
             
             # プロジェクト情報の取得テスト（実際のクライアント初期化なし）
             expected_info = {
                 "project_id": "rudel-da-training",
                 "location": "us-central1",
-                "dataset_id": "bluelock_pwc_data",
-                "table_id": "gacha_history"
+                "dataset_id": "kensyu_dm",
+                "table_id": "gacha_basic_info"
             }
             
             print("✅ BigQuery設定の検証成功")

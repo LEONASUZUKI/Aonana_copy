@@ -2,8 +2,9 @@ from flask import Flask, render_template, request, jsonify, redirect, url_for, s
 from flask_cors import CORS
 import json
 import logging
+import numpy as np
 from datetime import datetime
-from typing import Dict, List, Any
+from typing import Dict, List, Any, Optional
 
 # 自作モジュールのインポート
 from app.bigquery_client import BigQueryClient
@@ -109,7 +110,9 @@ def analyze_gacha():
         return jsonify({
             'success': True,
             'message': '分析が完了しました',
-            'data': result_data
+            'data': result_data,
+            'redirect': '/results',
+            'analysis_data': result_data
         })
         
     except Exception as e:
@@ -137,16 +140,23 @@ def show_results():
 
 @app.route('/results/<report_id>')
 def show_report_results(report_id):
-    """特定のレポートIDの結果表示ページ"""
+    """特定のレポートIDの結果表示ページ（JSONファイルから読み込み）"""
     try:
-        # 保存されたレポートから該当するものを取得
-        reports = session.get('saved_reports', [])
+        import json
+        import os
+        
+        # JSONファイルから保存されたレポートを取得
+        reports_file = 'saved_reports/reports.json'
         target_report = None
         
-        for report in reports:
-            if report.get('id') == report_id:
-                target_report = report
-                break
+        if os.path.exists(reports_file):
+            with open(reports_file, 'r', encoding='utf-8') as f:
+                reports = json.load(f)
+                
+            for report in reports:
+                if report.get('id') == report_id:
+                    target_report = report
+                    break
         
         if not target_report:
             # レポートが見つからない場合はエラーページにリダイレクト
@@ -162,7 +172,8 @@ def show_report_results(report_id):
             'form_data': target_report.get('form_data', {}),
             'timestamp': target_report.get('timestamp'),
             'report_id': report_id,
-            'report_name': target_report.get('name')
+            'report_name': target_report.get('name'),
+            'ai_analysis': target_report.get('ai_analysis', '')  # AI分析サマリーを追加
         }
         
         return render_template('results.html', 
@@ -184,9 +195,19 @@ def show_history():
 
 @app.route('/get_reports')
 def get_reports():
-    """保存されたレポート一覧を取得"""
+    """保存されたレポート一覧を取得（JSONファイルから）"""
     try:
-        reports = session.get('saved_reports', [])
+        import json
+        import os
+        
+        # JSONファイルからレポートを読み込み
+        reports_file = 'saved_reports/reports.json'
+        if os.path.exists(reports_file):
+            with open(reports_file, 'r', encoding='utf-8') as f:
+                reports = json.load(f)
+        else:
+            reports = []
+        
         # 日付順でソート（新しい順）
         reports.sort(key=lambda x: x.get('saved_at', ''), reverse=True)
         
@@ -237,9 +258,12 @@ def delete_report(report_id):
 
 @app.route('/save_report', methods=['POST'])
 def save_report():
-    """レポート保存エンドポイント（テスト用）"""
+    """レポート保存エンドポイント（AI分析サマリーをJSONファイルに保存）"""
     try:
         import uuid
+        import json
+        import os
+        
         # リクエストデータの取得
         report_data = request.get_json()
         
@@ -249,17 +273,40 @@ def save_report():
                 'error': 'レポート名が指定されていません'
             }), 400
         
-        # 保存データの検証
+        # AI分析サマリーの取得
+        ai_analysis = report_data.get('aiAnalysis', '')
+        if not ai_analysis:
+            return jsonify({
+                'success': False,
+                'error': 'AI分析サマリーが見つかりません'
+            }), 400
+        
+        # 保存データの作成
         validated_data = {
             'id': generate_report_id(),
             'name': report_data['name'][:50],  # 最大50文字
             'timestamp': report_data.get('timestamp', datetime.now().isoformat()),
             'form_data': report_data.get('formData'),
-            'error_info': report_data.get('errorInfo', {}),
+            'ai_analysis': ai_analysis,  # AI分析サマリーを保存
             'saved_at': datetime.now().isoformat()
         }
         
-        # レポートを保存（ここでは簡単にセッションに保存）
+        # JSONファイルから既存レポートを読み込み
+        reports_file = 'saved_reports/reports.json'
+        if os.path.exists(reports_file):
+            with open(reports_file, 'r', encoding='utf-8') as f:
+                existing_reports = json.load(f)
+        else:
+            existing_reports = []
+        
+        # 新しいレポートを追加
+        existing_reports.append(validated_data)
+        
+        # JSONファイルに保存
+        with open(reports_file, 'w', encoding='utf-8') as f:
+            json.dump(existing_reports, f, ensure_ascii=False, indent=2)
+        
+        # セッションにも保存（互換性のため）
         if 'saved_reports' not in session:
             session['saved_reports'] = []
         
@@ -285,6 +332,65 @@ def generate_report_id():
     """レポートIDを生成"""
     import uuid
     return str(uuid.uuid4())[:8]
+
+@app.route('/test_connection')
+def test_connection():
+    """BigQuery接続とテーブル接続をテスト"""
+    try:
+        if not bigquery_client:
+            return jsonify({
+                'success': False,
+                'error': 'BigQueryクライアントが初期化されていません'
+            }), 500
+        
+        # 基本接続テスト
+        basic_test = bigquery_client.test_connection()
+        
+        # 全テーブルの接続テスト
+        tables_test = bigquery_client.test_tables_connection()
+        
+        # プロジェクト情報
+        project_info = bigquery_client.get_project_info()
+        
+        return jsonify({
+            'success': True,
+            'basic_connection': basic_test,
+            'tables_connection': tables_test,
+            'project_info': project_info
+        })
+        
+    except Exception as e:
+        logger.error(f"接続テストエラー: {e}")
+        return jsonify({
+            'success': False,
+            'error': f'接続テスト中にエラーが発生しました: {str(e)}'
+        }), 500
+
+@app.route('/get_table_schema/<table_name>')
+def get_table_schema(table_name):
+    """指定されたテーブルのスキーマ情報を取得"""
+    try:
+        if not bigquery_client:
+            return jsonify({
+                'success': False,
+                'error': 'BigQueryクライアントが初期化されていません'
+            }), 500
+        
+        # テーブルスキーマを取得
+        schema_info = bigquery_client.get_table_schema(table_name)
+        
+        return jsonify({
+            'success': True,
+            'table_name': table_name,
+            'schema': schema_info
+        })
+        
+    except Exception as e:
+        logger.error(f"スキーマ取得エラー: {e}")
+        return jsonify({
+            'success': False,
+            'error': f'スキーマ取得中にエラーが発生しました: {str(e)}'
+        }), 500
 
 @app.route('/add_sample_reports')
 def add_sample_reports():
@@ -341,7 +447,7 @@ def add_sample_reports():
                     'ticket_consumption': '0',
                     'play_limit': '0',
                     'reference_count': '10',
-                    'columns': ['GachaName', 'FrameJasonPrize', 'NonPaidPlayCount']
+                    'columns': ['GachaName', 'NonPaidPlayCount']
                 },
                 'error_info': {'hasError': False}
             }
@@ -364,6 +470,32 @@ def add_sample_reports():
         return jsonify({
             'success': False,
             'error': f'サンプルレポート追加中にエラーが発生しました: {str(e)}'
+        }), 500
+
+@app.route('/test_gemini_connection')
+def test_gemini_connection():
+    """Gemini APIの接続テスト"""
+    try:
+        # Gemini接続テスト
+        test_result = gemini_client.test_connection()
+        
+        if test_result:
+            return jsonify({
+                'success': True,
+                'message': 'Gemini API接続テストが成功しました',
+                'model_info': gemini_client.get_model_info()
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'message': 'Gemini API接続テストが失敗しました'
+            }), 500
+            
+    except Exception as e:
+        logger.error(f"Gemini接続テストエラー: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
         }), 500
 
 def validate_form_data(data: Dict[str, Any]) -> Dict[str, Any]:
@@ -459,6 +591,46 @@ def query_gacha_data(form_data: Dict[str, Any]) -> Dict[str, Any]:
             'error': f'データ取得エラー: {str(e)}'
         }
 
+def call_gemini_with_retry(prompt: str, max_retries: int = 3) -> Optional[str]:
+    """
+    Gemini APIをリトライ機能付きで呼び出し
+    
+    Args:
+        prompt: プロンプト
+        max_retries: 最大リトライ回数
+        
+    Returns:
+        Optional[str]: 生成されたSQLクエリ、失敗時はNone
+    """
+    for attempt in range(max_retries):
+        try:
+            logger.info(f"Gemini API呼び出し試行 {attempt + 1}/{max_retries}")
+            
+            # Gemini API呼び出し
+            generated_query = gemini_client.generate_content(prompt)
+            
+            if generated_query:
+                logger.info("Gemini API呼び出しが成功しました")
+                return generated_query
+            else:
+                logger.warning(f"試行 {attempt + 1} でレスポンスが空でした")
+                
+        except Exception as e:
+            logger.warning(f"試行 {attempt + 1} でエラーが発生: {e}")
+            
+            if attempt < max_retries - 1:
+                # 最後の試行でない場合は待機してリトライ
+                import time
+                wait_time = (attempt + 1) * 2  # 2秒、4秒、6秒と待機
+                logger.info(f"{wait_time}秒後にリトライします...")
+                time.sleep(wait_time)
+            else:
+                # 最後の試行でも失敗した場合はエラーを発生
+                logger.error(f"最大リトライ回数に達しました: {e}")
+                return None
+    
+    return None
+
 def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
     """Geminiを使用して類似度検索クエリを生成"""
     try:
@@ -478,8 +650,15 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
         # 回数制限の取得
         play_limit = int(form_data.get('play_limit', 0))
         
-        # 選択カラムの処理
-        selected_columns = ', '.join(form_data['columns'])
+        # データ量制限のため、取得件数を制限
+        max_reference_count = min(int(form_data.get('reference_count', 5)), 10)
+        
+        # 選択カラムの処理（ユーザー選択カラムのみを使用）
+        essential_columns = form_data['columns']  # ユーザー選択カラムを必須カラムとして使用
+        
+        # ユーザーが選択したカラムをそのまま使用
+        all_columns = form_data['columns']
+        selected_columns = ', '.join(all_columns)
         
         prompt = f"""
 ブルーロック PWC ガチャデータベースから類似ガチャを検索するBigQueryのSELECT文を生成してください。
@@ -491,41 +670,156 @@ def generate_similarity_query_with_gemini(form_data: Dict[str, Any]) -> str:
 - 回数制限: {play_limit}回（0は制限なし）
 - 無料ガチャ有無: {free_gacha_condition}
 
-## 重み付け（重要度順）
-1. **優先度1（最重要）**: 新キャラ含有の一致 - FrameJasonPrizeカラムに新キャラ情報が含まれているかで判定
-2. **優先度2**: ジェム数の近似値 - GemValueカラムで±30%の範囲で類似度計算
-3. **優先度3**: ピックアップフラグの一致 - PickUpFlagカラムで判定
-4. **優先度4**: 回数制限の近似値 - PlayLimitカラムで±50%の範囲で類似度計算
+## 新キャラ判定の方法
+**NewRarity4Flagカラムを使用して新キャラ有無を判定してください:**
+- `NewRarity4Flag = 1`: 新キャラあり
+- `NewRarity4Flag = 0`: 新キャラなし
+- このフラグは`rudel-da-training.kensyu_dm.gacha_basic_info`テーブル（t1）に存在します
 
 ## 類似度スコア計算ルール
-- 新キャラ含有一致: +100ポイント
-- ジェム数近似度: +50ポイント（完全一致）〜+20ポイント（30%差）
-- ピックアップフラグ一致: +30ポイント
-- 回数制限近似度: +20ポイント（完全一致）〜+5ポイント（50%差）
+- ピックアップフラグの一致: +100ポイント
+- 回数制限の近似値: +70ポイント（完全一致）〜+50ポイント（30%差）
+- ジェム数の近似値: +50ポイント（完全一致）〜+30ポイント（30%差）
+- 新キャラ含有の一致: +80ポイント（NewRarity4Flagで判定）
+- 回転回数ボーナス: +30ポイント（1000000回以上）、+20ポイント（100000回以上）、+10ポイント（10000回以上）
 
 ## 無料ガチャフィルター
-- free: GemValue = 0 AND PointValue = 0
-- paid: GemValue > 0 OR PointValue > 0
+- free: (GemFlag=1の時のPointValue) = 0 AND PointValue = 0
+- paid: (GemFlag=1の時のPointValue) > 0 OR PointValue > 0
 - undecided: 制限なし
 
-## テーブル情報
-- テーブル: `{GCPConfig.PROJECT_ID}.{GCPConfig.BIGQUERY_DATASET_ID}.{GCPConfig.BIGQUERY_TABLE_ID}`
-- 選択カラム: {selected_columns}
+## 用語集(重要)
+- ピックアップ：ユーザーが複数のガチャアイテムの中から特定の数だけほしいアイテムを選択し、選択された対象アイテムの排出率を上昇させるガチャ
+- 枠：連続ガチャにおいて、複数、または単数の回転数をまとめて一つのグループとしたもの。複数ある回転数の特性を段階に分けて分類する上での最初の分類。
+- フレーム：連続ガチャにおける枠の次の段階の分類。一つのフレームごとにフレーム内の総合排出率、また、排出するアイテムが割り振られている。
+
+## テーブル構造（重要）
+### 基本情報テーブル: `{GCPConfig.BIGQUERY_TABLE_BASIC_INFO}` (t1)
+- mGachaCategoryId (int): ガチャID （t2とt3の結合キー）
+- GachaName (str): ガチャ名
+- GachaStartAt (date): ガチャ開始日
+- GachaEndAt (date): ガチャ終了日
+- PlayLimit (int): ガチャを回す回数制限（0は制限なし）
+- PickUpFlag (int): ピックアップフラグ（1: ピックアップあり, 0: ピックアップなし, -1: ピックアップ未定）
+- NewRarity4Flag (int): 新キャラ含有フラグ（1: 新キャラあり, 0: 新キャラなし）
+- GachaRenzokuCount (int): ガチャ連続数（1: 連続なしの単発ガチャ, 連続アリの場合は、連続数が格納されている）
+
+### ジェム・プレイ回数テーブル: `{GCPConfig.BIGQUERY_TABLE_GEM_PLAY_COUNT}` (t2)
+- mGachaCategoryId (int): ガチャID（t1とt2の結合キー）
+- GemFlag (int): ジェムフラグ（1: ジェムあり, 0: ジェム以外の素材）
+- PointName (str): その他消費素材（ジェム以外のゲーム内通貨の名前）
+- PointValue (int): 消費ポイント数（ジェム以外のゲーム内通貨の値段）
+- PaidPlayCount (float): 1日の平均回転数（課金者）
+- NonPaidPlayCount (float): 1日の平均回転数（無課金者）
+- TotalGemValue (int): 日平均ジェム売上数（GemFlag=1の時にPointValueから取得）
+- TotalPlayHigh (float): 課金者層割合（上位10%以上）
+- TotalPlayMiddle (float): 中課金者層割合（上位10%未満20%以上）
+- TotalPlayLow (float): 低課金者層割合（上位60%未満）
+- TotalPlayZero (float): 無課金者層割合（課金額0）
+- GachaRenzokuCount (int): ガチャ連続数（1: 連続なしの単発ガチャ, 連続アリの場合は、連続数が格納されている）
+
+### グループ・排出率テーブル: `{GCPConfig.BIGQUERY_TABLE_GROUP_RATE}` (t3)
+- mGachaCategoryId (int): ガチャID（t1とt3の結合キー）
+- GroupedGroupName (str): 表記がばらついているGroupNameを、枠の特性に基づいて15種類にグルーピングされたグループの名前
+- GroupName (str): ユーザーに表示される通常枠、特別枠等の名前（実際の表示用）
+- FrameId (int): フレームID
+- FrameRate (int): フレームの総合排出率
+- FrameCount (int): フレームに入っているアイテム・キャラの数
+- FramePickUpLimit (int): ピックアップガチャにおいて、ユーザーが選択できる上限数
+
+## テーブル結合ルール
+- mGachaCategoryIdが3テーブル共通のキー
+- t1,t2に関しては、連続ガチャは一つのレコードとして扱われているが（例：11連ガチャの場合は、1レコード分ある）、t3のみ連続ガチャは複数のレコードとして扱われている（例：11連ガチャの場合は、フレームごとにカテゴライズされたレコードがある）
+
+## テーブル名の指定ルール（重要）
+**必ず完全修飾名を使用してください：**
+- 基本情報テーブル: `rudel-da-training.kensyu_dm.gacha_basic_info`
+- ジェム・プレイ回数テーブル: `rudel-da-training.kensyu_dm.gacha_gem_play_count`
+- グループ・排出率テーブル: `rudel-da-training.kensyu_dm.gacha_group_rate`
+
+
+## 重要: 「枠名」選択時の処理
+**ユーザーが「枠名」を選択した場合:**
+- クエリ内では`GroupedGroupName`を参照してデータを取得
+- 出力では`GroupName`を表示（より分かりやすい枠名）
+- これにより、標準化された枠分類で検索しつつ、ユーザーには分かりやすい枠名を表示
+- **クエリ例**: `STRING_AGG(t3.GroupedGroupName, ', ') as all_grouped_frames, STRING_AGG(t3.GroupName, ', ') as all_frames`
+
+## 重要: フレーム情報の型変換
+**フレーム情報を集約する際は、必ず文字列型に変換してください:**
+- `FrameId` (INT64) → `CAST(t3.FrameId AS STRING)`
+- `FrameRate` (INT64) → `CAST(t3.FrameRate AS STRING)`
+- `FrameCount` (INT64) → `CAST(t3.FrameCount AS STRING)`
+- `FramePickUpLimit` (INT64) → `CAST(t3.FramePickUpLimit AS STRING)`
+
+**理由**: `STRING_AGG`関数は文字列型の引数のみを受け付けます
+
+
+```
+
+## 重要: フレーム情報の集約（最重要）
+**t3テーブル（グループ・排出率）は連続ガチャでフレームごとにレコードが分かれているため、以下の集約処理が必要です：**
+
+### 集約処理の方法
+1. **GROUP BY**: `mGachaCategoryId`でグループ化
+2. **フレーム情報の集約**:
+   - `STRING_AGG(t3.GroupName, ', ')` - フレーム名をカンマ区切りで結合
+   - `ARRAY_AGG(t3.FrameRate)` - フレーム排出率を配列で集約
+   - `AVG(t3.FrameRate)` - 平均排出率
+   - `SUM(t3.FrameCount)` - 総フレーム数
+3. **回転回数での並び替え**: `(PaidPlayCount + NonPaidPlayCount) DESC`で上位のガチャを優先（固定閾値：10000000回以上、100000回以上、80000回以上）
+
+### 相関サブクエリの制約（重要）
+**BigQueryでは相関サブクエリが使用できません。以下の方法を使用してください：**
+1. **CASE文**: 直接的な条件判定
+2. **LEFT JOIN + UNNEST**: 配列を展開してJOIN
+3. **ARRAY関数**: 配列内の要素を直接アクセス
 
 ## 要求事項
 1. similarity_scoreカラムを追加して類似度を数値で表示
-2. similarity_score DESC, GachaStartAt DESC の順でソート
-3. 最大{form_data['reference_count']}件取得
-4. 新キャラ判定はFrameJasonPrizeカラムのJSON内容を解析（新キャラの場合は通常"new"や"新"などの文字が含まれる）
+2. **回転回数（PaidPlayCount + NonPaidPlayCount）で上位のガチャを優先**して類似度スコアを計算
+3. similarity_score DESC, (t2.PaidPlayCount + t2.NonPaidPlayCount) DESC, t1.GachaStartAt DESC の順でソート
+4. 最大{max_reference_count}件取得
+5. **以下のユーザー指定カラムを必ず出力に含めること: {', '.join(all_columns)}**
+6. テーブルエイリアスを正しく使用すること
+7. **t3テーブルのフレーム情報は必ず集約して1レコードにまとめること**
 
-**SQLクエリのみを出力してください。説明文は不要です。**
+## BigQuery関数制約（重要）
+**使用可能な関数のみを使用してください：**
+- **論理演算**: `AND`, `OR`, `NOT` (演算子)
+- **集計関数**: `MAX`, `MIN`, `SUM`, `AVG`, `COUNT`, `STRING_AGG`, `ARRAY_AGG`
+- **条件分岐**: `CASE WHEN ... THEN ... ELSE ... END`
+- **配列関数**: `ARRAY_LENGTH`, `UNNEST`, `OFFSET`
+- **文字列関数**: `LIKE`, `CONCAT`, `SUBSTR`
+- **数値関数**: `ABS`, `ROUND`, `CAST`
+- **集約関数**: `GROUP BY`を使用した集約処理
+
+## STRING_AGG使用時の重要な制約
+**DISTINCTとORDER BYを同時に使用する場合：**
+- ❌ 間違い: `STRING_AGG(DISTINCT カラムA, ', ' ORDER BY カラムB)`
+- ✅ 正しい: `STRING_AGG(DISTINCT カラムA, ', ' ORDER BY カラムA)`
+- ✅ 正しい: `STRING_AGG(カラムA, ', ' ORDER BY カラムB)` (DISTINCTなし)
+- **DISTINCTを使用する場合、ORDER BYで指定できるのはDISTINCTの対象カラムのみ**
+
+**重要: SQLクエリのみを出力してください。説明文、コメント、マークダウン記号は一切含めないでください。**
+
         """
         
         logger.info("Geminiにクエリ生成を依頼中...")
-        generated_query = gemini_client.generate_content(prompt)
+        
+        # リトライ機能付きでGemini APIを呼び出し
+        generated_query = call_gemini_with_retry(prompt)
+        
+        if generated_query is None:
+            logger.error("Gemini APIの呼び出しに失敗しました")
+            return None
+        
+        # 生成されたクエリの内容をログ出力
+        logger.info(f"Gemini生成クエリ（生）: {generated_query}")
         
         # クエリの前後の不要な文字を除去
         cleaned_query = clean_generated_query(generated_query)
+        logger.info(f"Gemini生成クエリ（クリーン後）: {cleaned_query}")
         
         # 基本的なバリデーション
         if not validate_generated_query(cleaned_query):
@@ -582,12 +876,42 @@ def validate_generated_query(query: str) -> bool:
             logger.error(f"危険なキーワード '{keyword}' が検出されました")
             return False
     
-    # テーブル名の確認
-    expected_table = f"{GCPConfig.PROJECT_ID}.{GCPConfig.BIGQUERY_DATASET_ID}.{GCPConfig.BIGQUERY_TABLE_ID}"
-    if expected_table not in query:
+    # 存在しない関数の確認
+    invalid_functions = ['BOOL_OR', 'BOOL_AND', 'JSON_EXTRACT_SCALAR']
+    for func in invalid_functions:
+        if func in query_upper:
+            logger.error(f"使用不可の関数 '{func}' が検出されました")
+            logger.error(f"この関数はBigQueryに存在しません")
+            return False
+    
+    # 相関サブクエリの確認
+    correlated_patterns = ['EXISTS(', 'IN (', 'NOT IN (', '> ANY(', '< ALL(']
+    for pattern in correlated_patterns:
+        if pattern in query_upper:
+            logger.error(f"相関サブクエリの可能性: '{pattern}' が検出されました")
+            logger.error(f"BigQueryでは相関サブクエリが使用できません")
+            return False
+    
+    # テーブル名の確認（いずれかのテーブルが含まれているかチェック）
+    expected_tables = [
+        f"{GCPConfig.PROJECT_ID}.{GCPConfig.BIGQUERY_DATASET_ID}.{GCPConfig.BIGQUERY_TABLE_BASIC_INFO}",
+        f"{GCPConfig.PROJECT_ID}.{GCPConfig.BIGQUERY_DATASET_ID}.{GCPConfig.BIGQUERY_TABLE_GEM_PLAY_COUNT}",
+        f"{GCPConfig.PROJECT_ID}.{GCPConfig.BIGQUERY_DATASET_ID}.{GCPConfig.BIGQUERY_TABLE_GROUP_RATE}"
+    ]
+    
+    # 各テーブルの存在確認
+    found_tables = []
+    for table in expected_tables:
+        if table in query:
+            found_tables.append(table)
+    
+    if not found_tables:
         logger.error("期待されるテーブル名が見つかりません")
+        logger.error(f"期待されるテーブル: {expected_tables}")
+        logger.error(f"実際のクエリ: {query[:200]}...")  # 最初の200文字を表示
         return False
     
+    logger.info(f"見つかったテーブル: {found_tables}")
     return True
 
 def analyze_with_gemini(form_data: Dict[str, Any], query_data: List[Dict]) -> str:
@@ -596,8 +920,11 @@ def analyze_with_gemini(form_data: Dict[str, Any], query_data: List[Dict]) -> st
         if not gemini_client:
             return "Geminiクライアントが利用できません"
         
+        # データの事前処理（JSONシリアライゼーション可能な形式に変換）
+        processed_data = preprocess_data_for_analysis(query_data)
+        
         # 分析用プロンプトの構築
-        prompt = build_analysis_prompt(form_data, query_data)
+        prompt = build_analysis_prompt(form_data, processed_data)
         
         # Geminiで分析実行
         analysis_result = gemini_client.generate_content(prompt)
@@ -607,6 +934,43 @@ def analyze_with_gemini(form_data: Dict[str, Any], query_data: List[Dict]) -> st
     except Exception as e:
         logger.error(f"Gemini分析エラー: {e}")
         return f"AI分析中にエラーが発生しました: {str(e)}"
+
+def preprocess_data_for_analysis(data: List[Dict]) -> List[Dict]:
+    """分析用データの事前処理（JSONシリアライゼーション可能な形式に変換）"""
+    try:
+        processed_data = []
+        
+        # データ量制限のため、最大10件まで
+        max_items = min(len(data), 10)
+        limited_data = data[:max_items]
+        
+        logger.info(f"データ量制限: {len(data)}件 → {max_items}件")
+        
+        for item in limited_data:
+            processed_item = {}
+            for key, value in item.items():
+                # 各値の型をチェックして適切に変換
+                if hasattr(value, 'isoformat'):
+                    # Timestamp型やDate型の場合
+                    processed_item[key] = value.isoformat()
+                elif isinstance(value, (np.integer, np.floating)):
+                    # NumPyの数値型の場合
+                    processed_item[key] = value.item()
+                elif isinstance(value, np.ndarray):
+                    # NumPy配列の場合
+                    processed_item[key] = value.tolist()
+                else:
+                    # その他の場合はそのまま
+                    processed_item[key] = value
+            
+            processed_data.append(processed_item)
+        
+        logger.info("データの事前処理が完了しました")
+        return processed_data
+        
+    except Exception as e:
+        logger.error(f"データの事前処理中にエラーが発生しました: {e}")
+        return data
 
 def build_analysis_prompt(form_data: Dict[str, Any], query_data: List[Dict]) -> str:
     """Gemini用の分析プロンプトを構築"""
@@ -622,42 +986,20 @@ def build_analysis_prompt(form_data: Dict[str, Any], query_data: List[Dict]) -> 
     - 回数制限: {form_data.get('play_limit', '0')}
 
     ## 類似度検索結果（{len(query_data)}件）
-    以下のデータは類似度スコア順にソートされた過去のガチャデータです。
-    similarity_scoreが高いほど、計画中のガチャとの類似度が高いことを示します。
-
-    重み付け基準:
-    1. 新キャラ含有の一致（最重要）
-    2. ジェム数の近似値
-    3. ピックアップフラグの一致
-    4. 回数制限の近似値
-
-    {json.dumps(query_data, ensure_ascii=False, indent=2)}
+    {f"類似ガチャ{len(query_data)}件を分析" if query_data else "類似ガチャが見つかりませんでした"}
 
     ## 分析依頼
-    上記の計画中のガチャ情報と類似度検索結果を基に、以下の観点で分析してください：
+上記の計画中のガチャ情報と類似度検索結果を基に、500字以内で分析してください。
 
-    1. **類似度分析**: 
-       - 最も類似度の高いガチャ（similarity_score上位）との比較
-       - 計画中のガチャの特徴と過去データの傾向分析
-       - 類似度スコアの分布から見る計画の妥当性
+**重要**: 
+- 計画中のガチャの全体像と主要な洞察を簡潔にまとめてください
+- 類似度の高い過去データとの比較、全体的な傾向、主要な成功要因や注意点を含めてください
+- 分析結果は日本語で、運営チームが意思決定に活用できる具体的で実用的な内容で回答してください
+- 数値データがある場合は具体的に言及してください
+- 500字以内で簡潔にまとめてください
+- マークダウン記号は一切含めず、挨拶文も無しで本文のみで返してください（最重要）
 
-    2. **パフォーマンス予測**: 
-       - 類似ガチャの課金回転数（PaidPlayCount）から予想される収益性
-       - ジェム消費パターン（GemValue, TotalGemValue）の分析
-       - プレイヤー層別の反応予測（TotalPlayHigh, Middle, Low, Zero）
 
-    3. **リスク要因**: 
-       - 類似ガチャで見られた問題点や低パフォーマンス要因
-       - 新キャラ含有による影響度分析
-       - 回数制限設定による収益への影響
-
-    4. **推奨事項**: 
-       - 類似度の高いガチャの成功要因を踏まえた具体的提案
-       - ジェム数や回数制限の最適化案
-       - 想定される課題への対策
-
-    分析結果は日本語で、運営チームが意思決定に活用できる具体的で実用的な内容で回答してください。
-    数値データがある場合は具体的に言及してください。
     """
     
     return prompt
